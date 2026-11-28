@@ -1,4 +1,4 @@
-export type UserRole = "juri" | "operator" | "admin";
+export type UserRole = "juri" | "operator" | "admin" | "superadmin";
 
 const AUTH_STORAGE_KEY = "kicau_desktop_auth_v1";
 
@@ -67,7 +67,7 @@ class AuthStore {
     this.isLoggedIn = true;
     this.role = role;
     this.userEmail = email || (role === "juri" ? "juri@kicaumania.com" : role === "operator" ? "operator@kicaumania.com" : "admin@kicaumania.com");
-    this.userName = name || (role === "juri" ? "Dewan Juri Arena" : role === "operator" ? "Operator Arena" : "Administrator");
+    this.userName = name || (role === "juri" ? "Dewan Juri Arena" : role === "operator" ? "Operator Arena" : role === "superadmin" ? "Superadmin" : "Administrator");
     this.userId = userId || "";
     this.arenaId = arenaId || "";
 

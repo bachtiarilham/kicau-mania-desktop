@@ -10,7 +10,7 @@
     PanelLeftClose,
     PanelLeftOpen,
   } from "@lucide/svelte";
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import NativePlayer from "./native-player.svelte";
   import ParticipantLabel from "./participant-label.svelte";
@@ -46,8 +46,39 @@
   let hudCollapsed = $state(false);
   const judgeIndex = $derived(roundStore.judgeIndex);
   const selectedZone = $derived(auth.role === "juri"
-    ? judgeIndex === null ? null : getJudgeAssignedZone(judgeIndex, roundStore.elapsedSeconds)
+    ? judgeIndex === null || !roundStore.judgeRoundActive ? null : getJudgeAssignedZone(judgeIndex, roundStore.elapsedSeconds)
     : previewZone);
+
+  let notice = $state("");
+  let announcedRun = "";
+  let announcedZone = "";
+  let finishedRun = "";
+
+  $effect(() => {
+    if (auth.role !== "juri") return;
+    const { runId, state, roundRemainingSeconds } = roundStore;
+    const zone = selectedZone;
+    if (!runId) return;
+    untrack(() => {
+      if ((state === "FINISHED" || (state === "RUNNING" && roundRemainingSeconds === 0)) &&
+          announcedRun === runId && finishedRun !== runId) {
+        finishedRun = runId;
+        notice = "Ronde selesai";
+      } else if (zone && (announcedRun !== runId || announcedZone !== zone)) {
+        announcedRun = runId;
+        announcedZone = zone;
+        notice = `Zona ${zone}`;
+      } else if (state === "INCOMPLETE") {
+        notice = "";
+      }
+    });
+  });
+
+  $effect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => { notice = ""; }, 3500);
+    return () => clearTimeout(timer);
+  });
 
   $effect(() => {
     if (auth.role !== "juri" && typeof localStorage !== "undefined") {
@@ -134,7 +165,7 @@
           ></span>
           <div class="flex flex-col text-right font-mono">
             <span class="text-xs font-black text-amber-400 leading-none">
-              Area: {roundStore.shiftRemainingSeconds}s
+              Area: {roundStore.rotationRemainingSeconds}s
             </span>
             <span class="text-[9px] text-muted-foreground leading-tight">
               {roundStore.intervalLabel} · {Math.floor(roundStore.roundRemainingSeconds / 60)}:{String(roundStore.roundRemainingSeconds % 60).padStart(2, "0")}
@@ -172,10 +203,15 @@
     <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:p-3">
       {#if auth.role === "juri"}
         <RoundProgress />
+        {#if notice}
+          <div role="status" class="mx-auto shrink-0 rounded-xl border border-primary/40 bg-card px-8 py-2 text-center text-xl font-bold text-primary shadow-lg">
+            {notice}
+          </div>
+        {/if}
       {/if}
       {#if !selectedZone}
         <p class="grid min-h-0 flex-1 place-items-center text-center text-sm text-muted-foreground" role="status">
-          {roundStore.roundId ? "Akun ini belum cocok dengan nama juri pada ronde aktif." : "Menunggu operator memulai ronde."}
+          {roundStore.judgeRoundActive ? "Akun ini belum cocok dengan nama juri pada ronde aktif." : "Menunggu operator memulai ronde."}
         </p>
       {:else}
       <div

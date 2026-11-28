@@ -40,14 +40,14 @@ export function getRoundProgress(elapsed: number, state: RoundState) {
 
 export function getJudgeRotationSchedule(judgeIndex: number): JudgeZoneScheduleItem[] {
   return zones.map((_, index) => {
-    const shift = index + 1;
+    const rotation = index + 1;
     const slot = (judgeIndex + index) % zones.length;
     return {
-      shift,
+      rotation,
       zone: zones[slot],
       range: ranges[slot],
       startClock: `0${index * 2}:00`,
-      endClock: `0${shift * 2}:00`,
+      endClock: `0${rotation * 2}:00`,
     };
   });
 }
@@ -99,15 +99,17 @@ class RoundStore {
 
   readonly totalDurationSeconds = duration;
   interval = $derived(getRoundInterval(this.elapsedSeconds));
-  intervalLabel = $derived(this.interval.final ? `Putaran akhir ${this.interval.index + 1}/4` : `Shift ${this.interval.index + 1}/4`);
+  intervalLabel = $derived(this.interval.final ? `Putaran akhir ${this.interval.index + 1}/4` : `Rotasi ${this.interval.index + 1}/4`);
   roundRemainingSeconds = $derived(duration - this.elapsedSeconds);
-  shiftRemainingSeconds = $derived(this.interval.end - this.elapsedSeconds);
+  rotationRemainingSeconds = $derived(this.interval.end - this.elapsedSeconds);
   timeUpDialog = $derived(this.state === "RUNNING" && this.elapsedSeconds === duration);
   closed = $derived(this.state === "FINISHED" || ["JUDGING", "CLOSED", "CANCELLED"].includes(this.cloudStatus));
   nextZoneElapsed = $derived(this.interval.end === regularEnd ? regularEnd + finalSeconds : this.interval.end);
+  zoneRemainingSeconds = $derived(this.nextZoneElapsed - this.elapsedSeconds);
   private timer: ReturnType<typeof setInterval> | undefined;
   private anchor = 0;
-  private runId = "";
+  runId = $state("");
+  judgeRoundActive = $derived(this.state === "RUNNING" && this.roundRemainingSeconds > 0);
 
   constructor() {
     if (typeof localStorage === "undefined") return;
@@ -147,8 +149,9 @@ class RoundStore {
   }
 
   setCloudRound(config: RoundSelection) {
+    const sameRound = !!config.roundId && config.roundId === this.roundId && config.eventId === this.eventId;
     this.setSelection(config);
-    this.resetRound();
+    if (!sameRound) this.resetRound();
     this.saveToStorage();
   }
 
@@ -188,8 +191,8 @@ class RoundStore {
   }
 
   isJudgeZoneChecked(roundId: string, judgeIndex: number, zone: ZoneId) {
-    const item = getJudgeRotationSchedule(judgeIndex).find((shift) => shift.zone === zone);
-    return Boolean(roundId && roundId === this.roundId && item && this.elapsedSeconds >= item.shift * regularSeconds);
+    const item = getJudgeRotationSchedule(judgeIndex).find((rotation) => rotation.zone === zone);
+    return Boolean(roundId && roundId === this.roundId && item && this.elapsedSeconds >= item.rotation * regularSeconds);
   }
 
   get judgeIndex(): number | null {
@@ -201,17 +204,19 @@ class RoundStore {
     return matches.length === 1 && !this.jurorIds[matches[0]] ? matches[0] : null;
   }
 
-  async recoverOperatorRound(arenaId: string) {
-    try {
-      const started = performance.now();
-      const snapshot = await api.engine<RoundSnapshot | null>("GET", roundPath);
-      if (auth.arenaId !== arenaId || auth.role === "juri" || this.busy || this.state !== "IDLE" ||
-          !snapshot || snapshot.arenaId !== arenaId || snapshot.state !== "RUNNING") return;
-      if (this.roundId !== snapshot.roundId) this.setRemoteSelection(snapshot);
-      this.applyClock(snapshot, (performance.now() - started) / 2);
-    } catch {
-      // START and STOP report errors when the operator sends a command.
-    }
+  async recoverOperatorRound(arenaId: string, refreshSelected = false) {
+    const selectedRoundId = this.roundId;
+    const currentState = this.state;
+    const currentRunId = this.runId;
+    const started = performance.now();
+    const snapshot = await api.engine<RoundSnapshot | null>("GET", roundPath);
+    if (auth.arenaId !== arenaId || auth.role === "juri" || this.busy || this.roundId !== selectedRoundId ||
+        this.state !== currentState || this.runId !== currentRunId ||
+        !snapshot || snapshot.arenaId !== arenaId) return;
+    if (snapshot.state !== "RUNNING" &&
+        (!refreshSelected || snapshot.roundId !== selectedRoundId)) return;
+    if (this.roundId !== snapshot.roundId) this.setRemoteSelection(snapshot);
+    this.applyClock(snapshot, (performance.now() - started) / 2);
   }
 
   private setRemoteSelection(snapshot: RoundSnapshot) {
@@ -270,7 +275,7 @@ class RoundStore {
         startTime: this.startTime, endTime: this.endTime,
         arenaName: this.arenaName, eventDate: this.eventDate, roundNumber: this.roundNumber,
         jurorIds: $state.snapshot(this.jurorIds),
-        participants: this.participants.map(({ gantanganNumber, birdName, ownerName }) => ({ gantanganNumber, birdName, ownerName })),
+        participants: this.participants.filter((participant) => participant.gantanganNumber > 0).map(({ gantanganNumber, birdName, ownerName }) => ({ gantanganNumber, birdName, ownerName })),
       };
       if (!this.arenaName || !this.eventDate || !this.roundNumber) {
         throw Error("Pilih ulang event dan ronde Cloud untuk menentukan folder rekaman.");
@@ -288,7 +293,7 @@ class RoundStore {
         const channels = gantanganChannels(engine.channels);
         const mappings = this.participants.flatMap((participant) => {
           const channel = channels[participant.gantanganNumber - 1];
-          return channel?.id && participant.registrationId && participant.gantanganId
+          return channel?.id && participant.uploadEligible !== false && participant.registrationId && participant.gantanganId
             ? [{ channel_id: channel.id, registration_id: participant.registrationId, gantangan_id: participant.gantanganId }]
             : [];
         });
@@ -359,8 +364,11 @@ class RoundStore {
   }
 
   private applyClock(snapshot: RoundSnapshot, transitMs = 0) {
+    const sameRun = this.runId && this.runId === snapshot.runId;
+    const currentElapsed = sameRun && this.state === "RUNNING" && snapshot.state === "RUNNING"
+      ? this.elapsedSeconds * 1000 : 0;
     this.state = snapshot.state;
-    const elapsedMs = snapshot.elapsedMs + (this.state === "RUNNING" ? transitMs : 0);
+    const elapsedMs = Math.max(currentElapsed, snapshot.elapsedMs + (this.state === "RUNNING" ? transitMs : 0));
     this.anchor = performance.now() - elapsedMs;
     this.runId = snapshot.runId;
     this.elapsedSeconds = Math.min(duration, Math.floor(elapsedMs / 1000));

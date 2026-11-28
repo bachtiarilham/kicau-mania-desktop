@@ -11,10 +11,11 @@ export interface ParticipantMapping {
   ownerName: string;
   ownerPhone?: string;
   channelId?: string;
+  uploadEligible?: boolean;
 }
 
 export interface JudgeZoneScheduleItem {
-  shift: number;
+  rotation: number;
   zone: ZoneId;
   range: string;
   startClock: string;

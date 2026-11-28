@@ -103,7 +103,9 @@
       const activeRole = String(profile?.active_scope?.role || "").toUpperCase();
       const allRoles = activeRole ? [activeRole] : [...roles, ...arenaRoles];
 
-      if (allRoles.includes("ADMIN")) {
+      if (allRoles.includes("SUPERADMIN")) {
+        role = "superadmin";
+      } else if (allRoles.includes("ADMIN")) {
         role = "admin";
       } else if (allRoles.includes("OPERATOR")) {
         role = "operator";

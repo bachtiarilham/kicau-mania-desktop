@@ -168,7 +168,7 @@
           Ronde: {formattedRoundRemaining}
         </span>
         <span class="font-mono text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20" title="Sisa waktu area">
-          {roundStore.intervalLabel} ({roundStore.shiftRemainingSeconds}s)
+          {roundStore.intervalLabel} ({roundStore.rotationRemainingSeconds}s)
         </span>
       {:else if elapsed > 0}
         <span class="font-mono text-xs font-bold text-foreground bg-muted px-2 py-0.5 rounded border border-border">

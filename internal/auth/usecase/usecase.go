@@ -26,7 +26,7 @@ func (u *usecase) Login(ctx context.Context, email, password string) (map[string
 	allowed := false
 	isRoleAllowed := func(role string) bool {
 		r := strings.ToUpper(role)
-		return r == "ADMIN" || r == "OPERATOR" || r == "JUDGE" || r == "JURI"
+		return r == "SUPERADMIN" || r == "ADMIN" || r == "OPERATOR" || r == "JUDGE" || r == "JURI"
 	}
 	if scope, ok := profile["active_scope"].(map[string]any); ok {
 		role, _ := scope["role"].(string)
@@ -58,7 +58,7 @@ func (u *usecase) Login(ctx context.Context, email, password string) (map[string
 	}
 	if !allowed {
 		_ = u.cloud.Logout(ctx)
-		return nil, errors.New("Akses cloud desktop memerlukan akun ADMIN, OPERATOR, atau JURI/JUDGE")
+		return nil, errors.New("Akses cloud desktop memerlukan akun SUPERADMIN, ADMIN, OPERATOR, atau JURI/JUDGE")
 	}
 	return profile, nil
 }

@@ -67,7 +67,7 @@
 
     <!-- Center & Right: Tactical Big START / STOP Buttons & Giant Timer -->
     <div class="flex flex-wrap items-center gap-3">
-      <!-- Giant Synchronized Countdown Timer (Dual Reading: 10m Round & 150s Shift) -->
+      <!-- Giant Synchronized Countdown Timer (Dual Reading: 10m Round & 120s Rotation) -->
       <div
         class="flex items-center gap-2.5 rounded-xl border px-3 py-1 shadow-inner transition-all {roundStore.state === 'RUNNING' ? 'border-emerald-500/50 bg-emerald-500/15' : roundStore.roundRemainingSeconds === 0 ? 'border-red-500/80 bg-red-500/15 animate-pulse' : 'border-border bg-muted'}"
       >
@@ -82,7 +82,7 @@
               {Math.floor(roundStore.roundRemainingSeconds / 60)}:{String(roundStore.roundRemainingSeconds % 60).padStart(2, "0")}
             </span>
             <span class="text-xs font-bold text-amber-400">
-              {roundStore.intervalLabel} · {roundStore.shiftRemainingSeconds}s
+              {roundStore.intervalLabel} · {roundStore.rotationRemainingSeconds}s
             </span>
           </div>
         </div>

@@ -221,21 +221,27 @@ func (c *Client) Login(ctx context.Context, email, password string) (map[string]
 	v := pre.tokenResponse
 	if pre.PreAuthToken != "" {
 		chosen := ""
+		chosenScoped := false
 		for _, s := range pre.AccessibleScopes {
 			role := strings.ToUpper(s.Role)
-			if s.ScopeID == "" || (role != "ADMIN" && role != "OPERATOR" && role != "JUDGE" && role != "JURI") {
+			if s.ScopeID == "" || (role != "SUPERADMIN" && role != "ADMIN" && role != "OPERATOR" && role != "JUDGE" && role != "JURI") {
 				continue
 			}
-			if chosen == "" {
-				chosen = s.ScopeID
-			}
-			if s.ArenaID != nil && *s.ArenaID != "" {
+			if role == "SUPERADMIN" && s.ScopeType == "GLOBAL" {
 				chosen = s.ScopeID
 				break
 			}
+			if role == "SUPERADMIN" {
+				continue
+			}
+			scoped := s.ArenaID != nil && *s.ArenaID != ""
+			if chosen == "" || (scoped && !chosenScoped) {
+				chosen = s.ScopeID
+				chosenScoped = scoped
+			}
 		}
 		if chosen == "" {
-			return nil, errors.New("Akun tidak memiliki akses Admin, Operator, atau Juri")
+			return nil, errors.New("Akun tidak memiliki akses Superadmin, Admin, Operator, atau Juri")
 		}
 		v = tokenResponse{}
 		r, e = c.raw(ctx, "POST", "/auth/select-scope", map[string]any{

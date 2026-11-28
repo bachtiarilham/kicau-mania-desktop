@@ -50,7 +50,7 @@
     if (checkingCloudSession || !auth.arenaId) return;
     if (auth.role === "juri") return roundStore.followArena(auth.arenaId);
     if (auth.role === "operator" || auth.role === "admin") {
-      void roundStore.recoverOperatorRound(auth.arenaId);
+      void roundStore.recoverOperatorRound(auth.arenaId).catch(() => {});
     }
   });
 
@@ -59,7 +59,7 @@
     { id: "operator", label: "Livestream (Full Video 24)", icon: LayoutDashboard, roles: ["operator", "admin"] },
     { id: "cameras", label: "Monitor Juri (Grid 3x2)", icon: Cctv, roles: ["admin"] },
     { id: "recordings", label: "Rekaman & Arsip", icon: HardDrive, roles: ["operator", "admin"] },
-    { id: "arena-settings", label: "Pengaturan Arena", icon: Settings, roles: ["operator", "admin"] },
+    { id: "arena-settings", label: "Pengaturan Arena", icon: Settings, roles: ["superadmin"] },
     { id: "settings", label: "Pengaturan desktop", icon: Settings, roles: ["admin"] },
   ];
 
@@ -99,6 +99,9 @@
       const profile = await api.cloud("/auth/me");
       if (!profile?.id || (auth.userEmail && String(profile.email || "").toLowerCase() !== auth.userEmail.toLowerCase())) {
         throw Error("Identitas akun cloud berubah. Silakan masuk kembali.");
+      }
+      if (auth.role === "superadmin" && !profile.roles?.includes("SUPERADMIN")) {
+        throw Error("Akses Superadmin sudah tidak tersedia. Silakan masuk kembali.");
       }
       auth.setUserId(String(profile.id));
     } catch (error) {
@@ -178,7 +181,7 @@
   <div class="flex h-screen overflow-hidden bg-background">
     {#if sidebarOpen}
       <aside class="flex w-56 shrink-0 flex-col border-r border-border bg-card relative z-20">
-        {@render workspaceBrand(auth.role === "admin" ? "Admin Workspace" : "Operator Workspace", toggleSidebar)}
+        {@render workspaceBrand(auth.role === "superadmin" ? "Superadmin" : auth.role === "admin" ? "Admin Workspace" : "Operator Workspace", toggleSidebar)}
 
         <div class="px-5 pb-2 text-[9px] tracking-[.2em] text-muted-foreground">
           MENU OPERASIONAL
@@ -294,7 +297,7 @@
           <Recordings />
         {:else if tab === "archive"}
           <Recordings cloud />
-        {:else if tab === "arena-settings"}
+        {:else if tab === "arena-settings" && auth.role === "superadmin"}
           <ArenaSettings />
         {:else if tab === "settings"}
           <SettingsPage />

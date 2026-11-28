@@ -54,7 +54,7 @@ describe("official round timetable", () => {
     }
   });
 
-  it("checks zones at the end of their regular shift and freezes at ten minutes", async () => {
+  it("checks zones at the end of their regular rotation and freezes at ten minutes", async () => {
     const call = vi.spyOn(api, "engine").mockResolvedValue({ ...round, state: "RUNNING", elapsedMs: 0 });
     await roundStore.startRound();
     expect(call).toHaveBeenCalledWith(
@@ -62,22 +62,25 @@ describe("official round timetable", () => {
       expect.objectContaining({ roundId: round.roundId, startTime: "13:00", endTime: "13:20" }),
     );
     expect(roundStore.roundRemainingSeconds).toBe(600);
-    expect(roundStore.shiftRemainingSeconds).toBe(120);
+    expect(roundStore.rotationRemainingSeconds).toBe(120);
     vi.advanceTimersByTime(119_900);
     expect(roundStore.isJudgeZoneChecked(round.roundId, 0, "A")).toBe(false);
     vi.advanceTimersByTime(100);
     expect(roundStore.isJudgeZoneChecked(round.roundId, 0, "A")).toBe(true);
     expect(roundStore.isJudgeZoneChecked(round.roundId, 0, "B")).toBe(false);
-    vi.advanceTimersByTime(360_000);
+    vi.advanceTimersByTime(359_000);
+    expect(roundStore.zoneRemainingSeconds).toBe(31);
+    vi.advanceTimersByTime(1000);
     expect(roundStore.intervalLabel).toBe("Putaran akhir 1/4");
-    expect(roundStore.shiftRemainingSeconds).toBe(30);
+    expect(roundStore.rotationRemainingSeconds).toBe(30);
     for (let judge = 0; judge < 4; judge++) {
       expect(getJudgeRotationSchedule(judge).every(({ zone }) => roundStore.isJudgeZoneChecked(round.roundId, judge, zone))).toBe(true);
     }
     vi.advanceTimersByTime(180_000);
     expect(roundStore.roundRemainingSeconds).toBe(0);
-    expect(roundStore.shiftRemainingSeconds).toBe(0);
+    expect(roundStore.rotationRemainingSeconds).toBe(0);
     expect(roundStore.timeUpDialog).toBe(true);
+    expect(roundStore.judgeRoundActive).toBe(false);
     call.mockResolvedValue({ ...round, state: "FINISHED", elapsedMs: 600_000 });
     expect(await roundStore.stopRound()).toBe(true);
     expect(roundStore.timeUpDialog).toBe(false);
@@ -124,6 +127,25 @@ describe("official round timetable", () => {
     expect(roundStore.state).toBe("RUNNING");
     expect(roundStore.roundRemainingSeconds).toBe(600);
     expect(api.roundAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the selected round and its clock without restarting the rotation", async () => {
+    const call = vi.spyOn(api, "engine").mockResolvedValue({ ...round, state: "RUNNING", elapsedMs: 120_000, runId: "attempt" });
+    await roundStore.recoverOperatorRound(round.arenaId, true);
+    expect(roundStore.judgeRoundActive).toBe(true);
+    roundStore.setCloudRound({ ...round, jurors: ["Juri baru"] });
+    expect(roundStore.jurors).toEqual(["Juri baru"]);
+    expect(roundStore.elapsedSeconds).toBe(120);
+
+    call.mockResolvedValue({ ...round, state: "RUNNING", elapsedMs: 119_900, runId: "attempt" });
+    await roundStore.recoverOperatorRound(round.arenaId, true);
+    expect(roundStore.elapsedSeconds).toBe(120);
+    expect(roundStore.isJudgeZoneChecked(round.roundId, 0, "A")).toBe(true);
+
+    call.mockResolvedValue({ ...round, state: "FINISHED", elapsedMs: 600_000, runId: "attempt" });
+    await roundStore.recoverOperatorRound(round.arenaId, true);
+    expect(roundStore.state).toBe("FINISHED");
+    expect(roundStore.judgeRoundActive).toBe(false);
   });
 
   it("retains the operator's inspection checklist and clears the round when changing events", () => {

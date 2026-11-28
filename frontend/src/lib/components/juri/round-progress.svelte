@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Check, Clock } from "@lucide/svelte";
+  import { Check } from "@lucide/svelte";
   import { getRoundProgress, roundMilestones, roundStore } from "$lib/state/round.svelte";
 
-  const stages = ["Mulai", "Shift 2", "Shift 3", "Shift 4", "Putaran akhir", "Selesai"];
+  const stages = ["Rotasi 1", "Rotasi 2", "Rotasi 3", "Rotasi 4", "Putaran akhir", "Selesai"];
   const progress = $derived(getRoundProgress(roundStore.elapsedSeconds, roundStore.state));
   const phase = $derived(roundStore.state === "IDLE" ? "Menunggu operator"
     : roundStore.state === "INCOMPLETE" ? "Ronde belum selesai · menunggu pengulangan"
@@ -15,20 +15,15 @@
   }
 </script>
 
-<section class="shrink-0 rounded-xl border border-border bg-card px-2.5 py-2.5 sm:px-4" aria-label="Waktu dan progres ronde">
+<section class="shrink-0 rounded-xl border border-border bg-card px-2.5 py-2.5 sm:px-4" aria-label="Progres ronde">
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-2">
-    <div class="flex items-center gap-2 text-xs">
+    <div class="flex items-center gap-2 text-sm">
       <span class="font-semibold text-foreground">{phase}</span>
       {#if roundStore.state === "RUNNING" && roundStore.roundRemainingSeconds > 0}
         <span class="rounded-md bg-muted px-2 py-0.5 font-mono tabular-nums text-muted-foreground" title="Sisa waktu zona">
-          Zona {clock(roundStore.shiftRemainingSeconds)}
+          Zona {clock(roundStore.zoneRemainingSeconds)}
         </span>
       {/if}
-    </div>
-    <div class="flex items-center gap-2">
-      <Clock class="size-3.5 text-primary" aria-hidden="true" />
-      <span class="text-xs text-muted-foreground">Sisa ronde</span>
-      <span class="font-mono text-xl font-bold leading-none tabular-nums text-foreground">{clock(roundStore.roundRemainingSeconds)}</span>
     </div>
   </div>
 
@@ -57,10 +52,10 @@
               <span aria-hidden="true" class="size-1.5 rounded-full {active ? 'bg-primary' : 'bg-muted-foreground/40'}"></span>
             {/if}
           </span>
-          <span class="text-[9px] leading-tight sm:text-[11px] {active ? 'font-bold text-primary' : 'text-muted-foreground'}">
+          <span class="text-xs leading-tight sm:text-sm {active ? 'font-bold text-primary' : 'text-muted-foreground'}">
             {stages[index]}
           </span>
-          <span class="font-mono text-[9px] leading-none tabular-nums text-muted-foreground">{clock(milestone)}</span>
+          <span class="font-mono text-xs leading-none tabular-nums text-muted-foreground">{clock(milestone)}</span>
         </li>
       {/each}
     </ol>

@@ -69,6 +69,7 @@
   async function handleStopClick() {
     if (!(await roundStore.stopRound())) return;
     if (roundStore.state === "INCOMPLETE") return;
+    void fetchEventRounds(auth.arenaId, roundStore.eventId, true);
     if (!sessionName) {
       sessionName = generateSessionName();
     }
@@ -101,17 +102,25 @@
     }
   }
 
-  async function fetchEventRounds(arenaId = auth.arenaId, eventId = roundStore.eventId) {
+  async function fetchEventRounds(arenaId = auth.arenaId, eventId = roundStore.eventId, refresh = false) {
     const request = ++requestVersion;
-    cloudRounds = [];
+    if (!refresh) cloudRounds = [];
     roundsError = "";
     loadingRounds = !!arenaId && !!eventId;
     if (!loadingRounds) return;
     try {
-      const rounds = await all(`/arenas/${encodeURIComponent(arenaId)}/rounds`);
+      const [rounds, clock] = await Promise.all([
+        all(`/arenas/${encodeURIComponent(arenaId)}/rounds`),
+        refresh ? roundStore.recoverOperatorRound(arenaId, true).catch(message) : undefined,
+      ]);
       if (request !== requestVersion) return;
       cloudRounds = rounds.filter((row) => row.event_id === eventId)
         .sort((a, b) => (a.round_number ?? 0) - (b.round_number ?? 0));
+      const selected = cloudRounds.find((row) => row.id === roundStore.roundId);
+      if (selected) await loadRoundIntoWorkspace(selected);
+      if (request === requestVersion && clock) {
+        roundsError = [roundsError, "Waktu arena gagal dimuat · " + clock].filter(Boolean).join(" · ");
+      }
     } catch (err) {
       if (request === requestVersion) roundsError = message(err);
     } finally {
@@ -129,20 +138,26 @@
     const { arenaId } = auth;
     const { eventId, eventName } = roundStore;
     const request = requestVersion;
-    if (!arenaId || r.event_id !== eventId || engine.active || roundStore.busy || roundStore.state === "RUNNING" || selectingRound) return;
+    const sameRound = r.id === roundStore.roundId;
+    if (!arenaId || r.event_id !== eventId || roundStore.busy || selectingRound ||
+        (!sameRound && (engine.active || roundStore.state === "RUNNING"))) return;
     selectingRound = true;
     roundsError = "";
     try {
       const path = `/arenas/${encodeURIComponent(arenaId)}/rounds/${encodeURIComponent(r.id)}`;
-      const [parts, judges] = await Promise.all([
-        api.cloud<Row[]>(path + "/participants"),
+      const [partsResult, judgesResult] = await Promise.allSettled([
+        all(`/registrations?arena_id=${encodeURIComponent(arenaId)}&round_id=${encodeURIComponent(r.id)}`),
         api.cloud<Row[]>(path + "/judges"),
       ]);
-      if (request !== requestVersion || roundStore.eventId !== eventId || auth.arenaId !== arenaId || engine.active) return;
+      if (request !== requestVersion || roundStore.eventId !== eventId || auth.arenaId !== arenaId ||
+          roundStore.busy || (!sameRound && (engine.active || roundStore.state === "RUNNING"))) return;
+      const judges = judgesResult.status === "fulfilled" ? judgesResult.value ?? [] : [];
+      const parts = partsResult.status === "fulfilled" ? partsResult.value : [];
 
       const channels = gantanganChannels(engine.channels);
-      const mappedParticipants: ParticipantMapping[] = (parts ?? []).filter((p) => Number.isInteger(p.gantangan_number) && p.gantangan_number >= 1 && p.gantangan_number <= 24).map((p) => {
-        const num = p.gantangan_number;
+      const mappedParticipants: ParticipantMapping[] = parts.filter((p) => p.status !== "CANCELLED").map((p) => {
+        const number = Number(p.gantangan_number);
+        const num = Number.isInteger(number) && number >= 1 && number <= 24 ? number : 0;
         return {
           registrationId: p.id,
           gantanganId: p.gantangan_id,
@@ -152,13 +167,14 @@
           ownerName: p.owner_name || p.participant_name || p.registrant_name || "",
           ownerPhone: p.owner_phone || p.participant_phone || p.registrant_phone || "",
           channelId: channels[num - 1]?.id,
+          uploadEligible: p.status === "CONFIRMED" && p.payment_status === "VERIFIED",
         };
       });
 
       const assigned = [r.field_judge_1, r.field_judge_2, r.field_judge_3, r.field_judge_4];
       const formattedJurors = assigned.some(Boolean)
         ? assigned.map((name) => name || "")
-        : (judges ?? []).slice(0, 4).map((judge) => judge.judge_name || "");
+        : judgesResult.status === "rejected" && sameRound ? roundStore.jurors : judges.slice(0, 4).map((judge) => judge.judge_name || "");
 
       roundStore.setCloudRound({
         eventId,
@@ -173,6 +189,7 @@
         endTime: r.end_time || "",
         jurors: formattedJurors,
         jurorIds: formattedJurors.map((name, index) => {
+          if (judgesResult.status === "rejected" && sameRound) return roundStore.jurorIds[index] ?? "";
           if (!assigned.some(Boolean)) return String(judges?.[index]?.judge_user_id ?? "");
           const normalized = name.trim().toLocaleLowerCase("id-ID").replace(/\s+/g, " ");
           const matches = (judges ?? []).filter((judge) =>
@@ -180,8 +197,12 @@
           );
           return matches.length === 1 ? String(matches[0].judge_user_id ?? "") : "";
         }),
-        participants: mappedParticipants,
+        participants: partsResult.status === "rejected" && sameRound ? roundStore.participants : mappedParticipants,
       });
+      roundsError = [
+        partsResult.status === "rejected" ? "Data peserta gagal dimuat · " + message(partsResult.reason) : "",
+        judgesResult.status === "rejected" ? "Data juri gagal dimuat · " + message(judgesResult.reason) : "",
+      ].filter(Boolean).join(" · ");
     } catch (err) {
       if (request === requestVersion) roundsError = message(err);
     } finally {
@@ -219,11 +240,9 @@
     });
   });
 
-  const activeNumbers = $derived(
-    roundStore.participants.length > 0
-      ? roundStore.participants.map((p) => p.gantanganNumber)
-      : Array.from({ length: 24 }, (_, i) => i + 1)
-  );
+  const activeNumbers = $derived([...new Set(roundStore.participants.map((p) => p.gantanganNumber).filter(Boolean))]);
+  const unassignedParticipants = $derived(roundStore.participants.filter((p) => !p.gantanganNumber &&
+    [p.birdName, p.birdCode, p.ownerName, p.ownerPhone].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()))));
 
   const verifiedCount = $derived(
     activeNumbers.filter((num) => roundStore.isGantanganChecked(roundStore.roundId, num)).length
@@ -260,7 +279,7 @@
             variant="outline"
             size="sm"
             disabled={loadingRounds || selectingRound || !roundStore.eventId}
-            onclick={() => fetchEventRounds()}
+            onclick={() => fetchEventRounds(auth.arenaId, roundStore.eventId, true)}
             class="h-7 gap-1 text-[11px]"
           >
             <RefreshCw class="h-3 w-3 {loadingRounds ? 'animate-spin' : ''}" />
@@ -283,6 +302,7 @@
           {:else}
             {#each cloudRounds as r}
               {@const isActive = roundStore.roundId === r.id}
+              {@const completed = ["JUDGING", "CLOSED"].includes(r.status) || (isActive && roundStore.state === "FINISHED")}
               <button
                 type="button"
                 disabled={selectingRound || engine.active || roundStore.busy || roundStore.state === "RUNNING"}
@@ -291,7 +311,13 @@
                   ? 'border-emerald-500/60 bg-emerald-500/10'
                   : 'border-border bg-muted/40 hover:bg-accent'} disabled:opacity-60"
               >
-                <div class="min-w-0">
+                <div class="flex min-w-0 items-start gap-2">
+                  {#if completed}
+                    <CheckSquare class="mt-0.5 size-4 shrink-0 text-emerald-400" aria-label="Ronde selesai" />
+                  {:else}
+                    <Square class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="Ronde belum selesai" />
+                  {/if}
+                  <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
                     <span class="text-xs font-bold text-foreground truncate">{r.title}</span>
                     {#if isActive}
@@ -308,6 +334,7 @@
                       <span>·</span>
                       <span class="font-mono">{r.start_time} – {r.end_time || "-"}</span>
                     {/if}
+                  </div>
                   </div>
                 </div>
               </button>
@@ -332,7 +359,10 @@
           </div>
           <div class="flex items-center gap-1.5 rounded-lg border border-border bg-muted px-2.5 py-1 font-mono text-[11px] font-bold">
             <Clock class="h-3.5 w-3.5 text-amber-400" />
-            <span>{roundStore.intervalLabel}</span>
+            <span>{roundStore.state === "IDLE" ? "Jadwal rotasi" : roundStore.intervalLabel}</span>
+            {#if roundStore.judgeRoundActive}
+              <span title="Sisa waktu tahap ini">· {roundStore.rotationRemainingSeconds}s</span>
+            {/if}
           </div>
         </div>
 
@@ -349,13 +379,13 @@
                   <span class="text-xs font-bold text-foreground truncate">{juri || "Belum ditetapkan"}</span>
                 </div>
                 <span class="shrink-0 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 font-mono text-[10px] font-extrabold text-emerald-400">
-                  Aktif: Zona {currentZone}
+                  {roundStore.judgeRoundActive ? "Aktif · Zona" : "Zona"} {currentZone}
                 </span>
               </div>
 
-              <div class="grid grid-cols-2 gap-1">
+              <div class="grid grid-cols-1 gap-1 xl:grid-cols-2">
                 {#each schedule as item}
-                  {@const isCurrent = !roundStore.interval.final && item.shift === roundStore.interval.index + 1}
+                  {@const isCurrent = roundStore.judgeRoundActive && !roundStore.interval.final && item.rotation === roundStore.interval.index + 1}
                   {@const checked = roundStore.isJudgeZoneChecked(roundStore.roundId, idx, item.zone)}
                   <div
                     class="flex items-center justify-between rounded px-2 py-1 text-[10px] font-mono border {isCurrent
@@ -366,7 +396,7 @@
                   >
                     <span class="flex items-center gap-1">
                       {#if checked}<CheckSquare class="size-3 text-emerald-500" aria-label="Selesai" />{/if}
-                      S{item.shift} · Z{item.zone}
+                      Putaran {item.rotation} - Zona {item.zone}
                     </span>
                     <span>{item.startClock}-{item.endClock}</span>
                   </div>
@@ -380,7 +410,7 @@
       </section>
     </div>
 
-    <!-- Row 2: Tabel Checklist Gantangan, Burung & WhatsApp -->
+    {#if roundStore.state !== "RUNNING"}
     <section class="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div class="flex items-center gap-2.5">
@@ -392,7 +422,7 @@
               Checklist Kesesuaian Burung, Gantangan & WhatsApp
             </h2>
             <p class="text-xs text-muted-foreground">
-              Centang setiap gantangan setelah memastikan burung, pemilik, dan nomor WhatsApp sesuai sebelum/selama ronde berjalan.
+              Centang setiap gantangan setelah memastikan burung, pemilik, dan nomor WhatsApp sesuai sebelum ronde berjalan.
             </p>
           </div>
         </div>
@@ -414,7 +444,7 @@
           <Button
             variant="outline"
             size="sm"
-            disabled={!roundStore.roundId}
+            disabled={!roundStore.roundId || activeNumbers.length === 0}
             onclick={() => roundStore.setAllGantanganChecks(roundStore.roundId, activeNumbers, true)}
             class="h-8 text-xs"
           >
@@ -423,7 +453,7 @@
           <Button
             variant="outline"
             size="sm"
-            disabled={!roundStore.roundId}
+            disabled={!roundStore.roundId || activeNumbers.length === 0}
             onclick={() => roundStore.setAllGantanganChecks(roundStore.roundId, activeNumbers, false)}
             class="h-8 text-xs"
           >
@@ -457,8 +487,7 @@
             <tbody class="divide-y divide-border">
               {#each gantanganRows as row}
                 <tr
-                  onclick={() => roundStore.toggleGantanganCheck(roundStore.roundId, row.num)}
-                  class="cursor-pointer transition {row.checked
+                  class="transition {row.checked
                     ? 'bg-emerald-500/5 hover:bg-emerald-500/10'
                     : 'hover:bg-muted/50'}"
                 >
@@ -466,10 +495,8 @@
                     <button
                       type="button"
                       aria-label={`Checklist Gantangan ${row.num}`}
-                      onclick={(e) => {
-                        e.stopPropagation();
-                        roundStore.toggleGantanganCheck(roundStore.roundId, row.num);
-                      }}
+                      disabled={!row.participant}
+                      onclick={() => roundStore.toggleGantanganCheck(roundStore.roundId, row.num)}
                       class="inline-flex items-center justify-center rounded p-0.5 text-foreground hover:bg-accent"
                     >
                       {#if row.checked}
@@ -524,11 +551,26 @@
                   </td>
                 </tr>
               {/each}
+              {#each unassignedParticipants as participant (participant.registrationId)}
+                <tr>
+                  <td class="px-3 py-2 text-center">—</td>
+                  <td class="px-3 py-2 text-muted-foreground">Belum ditetapkan</td>
+                  <td class="px-3 py-2">—</td>
+                  <td class="px-3 py-2">
+                    <div class="font-bold">{participant.birdName || "—"}</div>
+                    {#if participant.birdCode}<div class="font-mono text-muted-foreground">{participant.birdCode}</div>{/if}
+                  </td>
+                  <td class="px-3 py-2">{participant.ownerName || "—"}</td>
+                  <td class="px-3 py-2 font-mono">{participant.ownerPhone || "—"}</td>
+                  <td class="px-3 py-2 text-right text-muted-foreground">Menunggu gantangan</td>
+                </tr>
+              {/each}
             </tbody>
           </table>
         </div>
       {/if}
     </section>
+    {/if}
   </div>
 </div>
 

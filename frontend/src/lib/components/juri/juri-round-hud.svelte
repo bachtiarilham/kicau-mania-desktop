@@ -19,6 +19,11 @@
     : getJudgeAssignedZone(judgeIndex, roundStore.nextZoneElapsed));
   const judgeName = $derived((judgeIndex === null ? "" : roundStore.jurors[judgeIndex]) || auth.userName || "—");
 
+  const showJudgeTimer = $derived(auth.role === "juri");
+  const remaining = $derived(
+    `${String(Math.floor(roundStore.roundRemainingSeconds / 60)).padStart(2, "0")}:${String(roundStore.roundRemainingSeconds % 60).padStart(2, "0")}`,
+  );
+
   function scheduledTime(value: string) {
     const clock = value.trim().match(/(?:^|T)(\d{1,2}):(\d{2})/);
     return clock ? `${clock[1].padStart(2, "0")}:${clock[2]}` : value.trim() || "—";
@@ -30,7 +35,10 @@
     <button type="button" onclick={onToggleCollapse} aria-label="Buka panel juri" title="Buka panel juri" class="mx-auto my-4 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
       <PanelLeftOpen size={16} />
     </button>
-    {#if assignedZone}
+    {#if showJudgeTimer && roundStore.state !== "IDLE"}
+      <span class="mx-auto mb-2 font-mono text-xs font-bold text-red-500" role="timer" title="Sisa ronde">{remaining}</span>
+    {/if}
+    {#if assignedZone && (!showJudgeTimer || roundStore.judgeRoundActive)}
       <span class="mx-auto rounded-md bg-accent px-2 py-1 text-xs font-semibold text-primary" title={`Zona ${assignedZone}`}>{assignedZone}</span>
     {/if}
     <div class="flex-1"></div>
@@ -47,6 +55,14 @@
     {/if}
 
     <div class="min-h-0 flex-1 space-y-5 overflow-y-auto">
+      {#if showJudgeTimer}
+        <section aria-label="Sisa ronde" class="mx-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-3 text-center">
+          <h2 class="text-xs font-semibold text-muted-foreground">Sisa ronde</h2>
+          <p class="font-mono text-5xl font-black tracking-tight tabular-nums text-red-500 {roundStore.judgeRoundActive ? 'round-clock motion-reduce:animate-none' : ''}" role="timer">
+            {roundStore.state === "IDLE" ? "—:—" : remaining}
+          </p>
+        </section>
+      {/if}
       <section aria-label="Informasi ronde">
         <h2 class="px-5 pb-2 text-[9px] tracking-[.2em] text-muted-foreground uppercase">Info ronde</h2>
         <dl class="space-y-1 px-3 text-xs">
@@ -66,7 +82,7 @@
         </dl>
       </section>
 
-      {#if roundStore.roundId && judgeIndex !== null}
+      {#if roundStore.roundId && judgeIndex !== null && (!showJudgeTimer || roundStore.judgeRoundActive)}
         <section aria-label="Zona penilaian">
           <h2 class="px-5 pb-2 text-[9px] tracking-[.2em] text-muted-foreground uppercase">Zona penilaian</h2>
           <div class="space-y-1 px-3">
@@ -97,3 +113,15 @@
   {/if}
   {@render account?.(collapsed)}
 </aside>
+
+<style>
+  .round-clock { animation: heartbeat 1s ease-in-out infinite; }
+  @keyframes heartbeat {
+    0%, 35%, 100% { transform: scale(1); }
+    15% { transform: scale(1.06); }
+    25% { transform: scale(1.03); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .round-clock { animation: none; }
+  }
+</style>

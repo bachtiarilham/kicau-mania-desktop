@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	pathutil "path"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -49,8 +51,25 @@ func (u *usecase) Engine(ctx context.Context, method, path string, body map[stri
 	if !allowed || !(method == "GET" || method == "POST" || method == "DELETE") {
 		return nil, errors.New("Operasi engine tidak diizinkan")
 	}
+	endpoint, err := url.ParseRequestURI(path)
+	if err != nil {
+		return nil, errors.New("Endpoint engine tidak valid")
+	}
+	const arenaSettings = "/api/v1/setup/arena"
+	cleanPath := pathutil.Clean(endpoint.Path)
+	if cleanPath == arenaSettings || strings.HasPrefix(cleanPath, arenaSettings+"/") {
+		var profile struct {
+			Roles []string `json:"roles"`
+		}
+		if err := u.cloud.Call(ctx, "GET", "/auth/me", nil, &profile); err != nil {
+			return nil, err
+		}
+		if !slices.Contains(profile.Roles, "SUPERADMIN") {
+			return nil, errors.New("Pengaturan Arena hanya tersedia untuk Superadmin")
+		}
+	}
 	var out any
-	err := u.engine.Call(ctx, method, path, body, &out)
+	err = u.engine.Call(ctx, method, path, body, &out)
 	if err == nil && path == "/api/v1/local/status" {
 		if status, ok := out.(map[string]any); ok {
 			if status["session"] == nil {
