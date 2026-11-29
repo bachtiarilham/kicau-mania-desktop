@@ -1,4 +1,4 @@
-# Feature Map: Checklist & Kontrol Ronde (Operator & Admin)
+# Checklist & Kontrol Ronde (Operator)
 
 Dokumen ini mendefinisikan peta interaksi untuk halaman **Checklist & Kontrol Ronde** (`RoundChecklistPage`, `tab === "checklist"`), yang memusatkan kontrol Start/Stop ronde, daftar ronde hari ini, monitoring posisi & waktu rotasi juri, serta checklist verifikasi burung–gantangan–WhatsApp.
 
@@ -15,6 +15,7 @@ Jadwal ronde 10 menit dan sinkronisasi waktu Operator–Juri yang ditargetkan di
 ### 2. Cara User Mengakses Fitur
 - Operator membuka **Checklist & Kontrol Ronde** dari menu samping.
 - Terletak pada panel header atas (`OperatorHeader`).
+- Jika Local App mendukung siaran ke web, centang **Siaran publik** sebelum memulai sesi yang akan ditayangkan. Superadmin menentukan kamera yang tersedia untuk siaran melalui Pengaturan Arena.
 
 ---
 

@@ -29,3 +29,9 @@ $env:KICAU_TEST_VLC = "$PWD/bin/vlc/libvlc.dll"
 $env:KICAU_TEST_NVR_RTSP_URLS = 'rtsp://127.0.0.1:8554/gantangan01,rtsp://127.0.0.1:8554/gantangan02,rtsp://127.0.0.1:8554/gantangan03,rtsp://127.0.0.1:8554/gantangan04,rtsp://127.0.0.1:8554/gantangan05'
 go test ./internal/player/vlc -run '^TestNativeConcurrentRTSP$' -v -count=1 -timeout 90s
 ```
+
+## Akses desktop dan Arsip Cloud, 29 November 2026
+
+Build frontend, pemeriksaan Svelte, 38 tes frontend, dan suite Go desktop serta Cloud lulus. Tes browser memakai respons Wails mock. Superadmin dapat membuka grid 24 gantangan, Rekaman Lokal, dan Arsip Cloud. Operator melihat Rekaman Lokal, Juri masuk ke monitor penilaian, dan sesi Admin lama kembali ke login.
+
+Tes API memeriksa daftar dan izin unduh Arsip Cloud untuk Superadmin. Pengujian ini memakai mock untuk video dan object storage. Pemutaran 24 kamera dari NVR dan unduhan dari VPS dev belum diuji pada sesi tersebut.

@@ -1,15 +1,21 @@
 # Kicau Mania Desktop
 
-Aplikasi desktop Windows amd64 berbasis **Wails v3, Go, Svelte 5, dan Tailwind CSS**. Aplikasi ini menyediakan dua antarmuka utama:
-1. **Operator Console**: Kontrol taktis pertandingan, matriks 24 gantangan (Live/Rec/Standby), audio monitoring, sinkronisasi cloud session, dan quick save rekaman MKV/MP4.
-2. **Monitor Dewan Juri**: Layar penilaian juri dengan grid 6-kamera (3x2), zoom tracking per kamera, rotasi otomatis 4-shift area juri, dan alert rotasi tersinkronisasi.
+Aplikasi desktop Windows amd64 berbasis **Wails v3, Go, Svelte 5, dan Tailwind CSS**. Masuk dengan akun Cloud untuk membuka ruang kerja sesuai role.
+
+| Role | Halaman |
+| --- | --- |
+| **Superadmin** | Live Streaming 24 Gantangan, Rekaman & Arsip (lokal dan Cloud), Pengaturan Arena, serta Pengaturan desktop. |
+| **Operator** | Checklist & Kontrol Ronde, Live Streaming 24 Gantangan, serta Rekaman & Arsip untuk rekaman lokal. |
+| **Juri** | Monitor penilaian 3×2 dengan penugasan zona dan timer ronde dari Local App. |
+
+Akun yang hanya memiliki role Admin Cloud tetap dipakai untuk panel web. Desktop menerima Superadmin, Operator, dan Juri.
 
 ---
 
 ## 1. Arsitektur Sistem
 
 ```text
-NVR HEVC/H.265 ── RTSP/TCP ── local-app / MediaMTX (Port 8090) ── RTSP/TCP ── desktop / libVLC
+NVR HEVC/H.265 ── RTSP/TCP ── local-app / MediaMTX (Port 8554) ── RTSP/TCP ── desktop / libVLC
                                       │
                                       ├── Recording MKV (Stream Copy)
                                       └── Upload Multipart S3 ke Cloud
@@ -53,22 +59,12 @@ internal/
 ├── container/                    # Dependency Injection Container
 └── app/                          # Entrypoint & Wails Lifecycle
 
-frontend/
-├── src/lib/
-│   ├── models/                   # Type definitions terpusat (round, session, camera, config)
-│   ├── components/               # Komponen Svelte 5 Runes ($state, $derived, $effect)
-│   │   ├── operator/             # Dekomposisi Operator Console
-│   │   │   ├── operator-dashboard.svelte # Orchestrator (<260 baris)
-│   │   │   ├── operator-header.svelte    # Tactical match control, timer, START/STOP
-│   │   │   ├── grid/                     # gantangan-grid-24.svelte, gantangan-card.svelte
-│   │   │   ├── spotlight/                # spotlight-view.svelte
-│   │   │   └── modals/                   # quick-save-modal.svelte, round-config-modal.svelte
-│   │   ├── cameras/              # native-player.svelte, zone-grid-3x2.svelte, zoom-slider.svelte
-│   │   ├── juri/                 # juri-round-hud.svelte
-│   │   ├── recordings/           # recordings-page.svelte
-│   │   └── sessions/             # cloud-session-selector.svelte, round-timeup-dialog.svelte
-│   ├── services/                 # api.ts (Wails RPC adapter), livestream.mock.ts
-│   └── state/                    # round.svelte.ts, auth.svelte.ts, engine.svelte.ts
+frontend/src/
+├── App.svelte                    # Navigasi sesuai role
+└── lib/
+    ├── domains/                  # auth, cameras, engine, operator, recordings, rounds, sessions
+    ├── components/               # Komponen UI bersama
+    └── shared/                   # Adapter Wails RPC dan utilitas bersama
 ```
 
 ---
@@ -78,9 +74,9 @@ frontend/
 | Komponen | Versi / Kebutuhan |
 | :--- | :--- |
 | **OS** | Windows 10/11 amd64 (menggunakan Win32 HWND dan Windows DPAPI) |
-| **Go** | 1.24+ atau lebih baru |
-| **Node.js** | 20+ atau 24+ |
-| **Package Manager** | `npm` atau `pnpm` |
+| **Go** | 1.26+ |
+| **Node.js** | 24 |
+| **Package Manager** | `pnpm` |
 | **WebView** | Microsoft Edge WebView2 Runtime |
 | **VLC Runtime** | libVLC 3.0.24 amd64 (diunduh via script `scripts/fetch-deps.ps1`) |
 | **Local-App** | Local Edge Media Engine berjalan pada port `8090` |
@@ -94,7 +90,7 @@ Jalankan PowerShell dari root folder `kicau-mania-desktop`:
 ```powershell
 # 1. Unduh dependency Go dan install dependency frontend
 go mod download
-cd frontend; npm install; cd ..
+pnpm --dir frontend install --frozen-lockfile
 
 # 2. Unduh runtime LibVLC yang terverifikasi SHA-256
 .\scripts\fetch-deps.ps1
@@ -116,22 +112,23 @@ Verifikasi sistem dapat dijalankan melalui CLI orchestrator atau perintah standa
 
 ```powershell
 # Menggunakan agent-ctl dari repo backend (Direkomendasikan)
-..\kicau-mania\bin\agent-ctl.exe verify desktop --no-smoke
+..\..\go\kicau-mania\bin\agent-ctl.exe verify desktop --no-smoke
 
 # Pengujian manual Go dan Svelte
 go test ./...
 cd frontend
-npm run check
-npm test
+pnpm check
+pnpm test
 ```
 
 ---
 
 ## 6. Rujukan Peta Fitur (Feature Maps)
 
-Sebelum menambah interaksi UI atau logika bisnis baru, selalu rujuk dokumen spesifikasi pada folder `feature-map/`:
+Lihat [arsitektur](docs/architecture.md), [kontrak media Cloud](docs/cloud-media-contract.md), [catatan verifikasi](docs/acceptance.md), dan [peta fitur](feature-map/README.md).
+
 - **`01-auth-and-session.md`**: Autentikasi multi-peran dan pairing sesi arena.
-- **`02-operator-console.md`**: Konsol 24 gantangan, rotasi juri, dan simpan cepat sesi.
+- **`02-operator-console.md`**: Tampilan 24 gantangan, filter zona, dan sorotan kamera.
 - **`03-juri-hud.md`**: Layar juri kuadran 3x2 dan HUD rotasi shift.
 - **`04-recordings-and-whatsapp.md`**: Manajemen arsip video dan sharing WhatsApp.
 - **`05-desktop-settings.md`**: Preferensi penyimpanan lokal dan integrasi local-app.
