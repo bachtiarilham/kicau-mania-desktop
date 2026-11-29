@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
-  import { api, message } from "$lib/shared/api";
+  import { all, api, message, type Row } from "$lib/shared/api";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import { arenaCameraID, gantanganCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
 
@@ -34,6 +34,38 @@
   let saving = $state(false);
   let error = $state("");
   let notice = $state("");
+  let arenas = $state<Row[]>([]);
+  let arena = $state("");
+  let pairingError = $state("");
+  let loadingArenas = $state(false);
+  let pairing = $state(false);
+
+  async function loadArenas() {
+    loadingArenas = true;
+    pairingError = "";
+    try {
+      arenas = (await all("/arenas")).filter(({ is_active }) => is_active);
+    } catch (failure) {
+      pairingError = message(failure);
+    } finally {
+      loadingArenas = false;
+    }
+  }
+
+  async function connectArena(event: SubmitEvent) {
+    event.preventDefault();
+    if (!arena || pairing || !engine.connected || engine.active || engine.pairing.paired) return;
+    pairing = true;
+    pairingError = "";
+    try {
+      await api.pair(arena);
+      await engine.refresh();
+    } catch (failure) {
+      pairingError = message(failure);
+    } finally {
+      pairing = false;
+    }
+  }
 
   const label = (index: number) => index === 24 ? "Kamera Umum Arena" : `G${String(index + 1).padStart(2, "0")}`;
   const blank = (id: string): Camera => ({ id, ip: "", source: "" });
@@ -74,7 +106,10 @@
     });
   }
 
-  onMount(() => { void load(); });
+  onMount(() => {
+    void loadArenas();
+    void load();
+  });
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -145,6 +180,44 @@
 </script>
 
 <section aria-label="Pengaturan Arena" class="mx-auto w-full max-w-6xl space-y-4">
+  <section class="panel space-y-3" aria-labelledby="cloud-arena-heading">
+    <h2 id="cloud-arena-heading" class="text-sm font-bold">Arena Cloud untuk siaran publik</h2>
+    {#if engine.pairing.paired}
+      <p class="text-sm" role="status">
+        Terhubung ke {arenas.find(({ id }) => id === engine.pairing.arena_id)?.name ??
+          `arena ${engine.pairing.arena_id}`}.
+      </p>
+    {:else if !loadingArenas && !pairingError && !arenas.length}
+      <p class="text-sm text-muted-foreground">Belum ada arena Cloud yang aktif.</p>
+    {:else}
+      <form class="space-y-3" onsubmit={connectArena}>
+        <label class="field max-w-md">
+          Arena
+          <select class="rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={arena} required disabled={loadingArenas || pairing}>
+            <option value="" disabled>{loadingArenas ? "Memuat arena…" : "Pilih arena Cloud"}</option>
+            {#each arenas as option (option.id)}
+              <option value={option.id}>{option.name}</option>
+            {/each}
+          </select>
+        </label>
+        <Button type="submit" disabled={!arena || pairing || !engine.connected || engine.active}>
+          {pairing ? "Menghubungkan…" : "Hubungkan ke arena Cloud"}
+        </Button>
+        {#if engine.active}
+          <p class="text-xs text-muted-foreground">Akhiri sesi lokal sebelum menghubungkan arena.</p>
+        {:else if !engine.connected}
+          <p class="text-xs text-muted-foreground">Sambungkan Desktop ke Local App untuk menghubungkan arena.</p>
+        {/if}
+      </form>
+      {#if pairingError}
+        <p class="error" role="alert">{pairingError}</p>
+        {#if !arenas.length}
+          <Button variant="outline" onclick={loadArenas} disabled={loadingArenas}>Muat ulang arena</Button>
+        {/if}
+      {/if}
+    {/if}
+  </section>
+
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if notice}<p class="notice" role="status">{notice}</p>{/if}
   {#if loading && !settings}<p role="status">Memuat pengaturan arena…</p>{/if}

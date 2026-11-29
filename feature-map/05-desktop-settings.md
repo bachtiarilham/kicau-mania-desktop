@@ -4,7 +4,7 @@ Dokumen ini mendefinisikan peta interaksi untuk konfigurasi preferensi tampilan 
 
 ## Pengaturan Arena
 
-Superadmin membuka **Pengaturan Arena** di desktop PC server untuk memilih IP LAN operator, mengisi hingga empat IP PC juri, dan mengatur IP NVR. IP router menampilkan gateway yang sedang dipakai Windows untuk IP server tersimpan. Menu dan operasi baca, simpan, serta tes koneksi memerlukan role global `SUPERADMIN` yang diberikan di Cloud.
+Superadmin membuka **Pengaturan Arena** di desktop PC server untuk menghubungkan arena Cloud (**Hubungkan ke arena Cloud**), memilih IP LAN operator, mengisi hingga empat IP PC juri, dan mengatur IP NVR. IP router menampilkan gateway yang sedang dipakai Windows untuk IP server tersimpan. Menu dan operasi baca, simpan, serta tes koneksi memerlukan role global `SUPERADMIN` yang diberikan di Cloud.
 
 Daftar CCTV menyediakan 24 slot gantangan dan satu **Kamera Umum Arena**. **Tes NVR** memeriksa port RTSP 554. **Tes Video** memeriksa sumber RTSP tiap kamera. Kamera umum dapat dibuka dari layar Livestream operator.
 

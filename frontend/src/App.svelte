@@ -12,7 +12,6 @@
     Menu,
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
-  import SettingsPage from "$lib/domains/engine/components/settings-page.svelte";
   import ArenaSettings from "$lib/domains/engine/components/arena-settings.svelte";
   import Recordings from "$lib/domains/recordings/components/recordings-page.svelte";
   import LoginPage from "$lib/domains/auth/components/login-page.svelte";
@@ -58,7 +57,6 @@
     { id: "operator", label: "Live Streaming 24 Gantangan", icon: LayoutDashboard, roles: ["operator", "superadmin"] },
     { id: "recordings", label: "Rekaman & Arsip", icon: HardDrive, roles: ["operator", "superadmin"] },
     { id: "arena-settings", label: "Pengaturan Arena", icon: Settings, roles: ["superadmin"] },
-    { id: "settings", label: "Pengaturan desktop", icon: Settings, roles: ["superadmin"] },
   ];
 
   let visibleNav = $derived(
@@ -286,8 +284,6 @@
           <Recordings />
         {:else if tab === "arena-settings" && auth.role === "superadmin"}
           <ArenaSettings />
-        {:else if tab === "settings" && auth.role === "superadmin"}
-          <SettingsPage />
         {/if}
       </main>
     </div>
