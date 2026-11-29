@@ -10,6 +10,7 @@
   import { Button } from "$lib/components/ui/button";
   import { roundStore } from "$lib/state/round.svelte";
   import { engine } from "$lib/state/engine.svelte";
+  import PublicBroadcast from "$lib/components/sessions/public-broadcast.svelte";
 
   interface Props {
     selectingRound?: boolean;
@@ -97,6 +98,8 @@
           <RotateCcw class="h-3 w-3" />
         </button>
       </div>
+
+      <PublicBroadcast disabled={roundStore.busy || roundStore.state === "RUNNING"} />
 
       <!-- Modern Tactile START & STOP Buttons -->
       <div class="flex items-center gap-2">

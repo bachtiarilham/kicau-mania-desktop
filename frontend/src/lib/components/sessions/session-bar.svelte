@@ -18,6 +18,7 @@
   import { engine } from "$lib/state/engine.svelte";
   import { roundStore } from "$lib/state/round.svelte";
   import RoundTimeUpDialog from "./round-timeup-dialog.svelte";
+  import PublicBroadcast from "./public-broadcast.svelte";
 
   let confirm = $state(false);
   let starting = $state(false);
@@ -211,6 +212,7 @@
 
   <!-- Sisi Kanan: Single Action Button (Stopwatch Lap Style) -->
   <div class="flex items-center gap-3">
+    <PublicBroadcast disabled={starting} />
     {#if engine.active}
       <Button
         variant="destructive"

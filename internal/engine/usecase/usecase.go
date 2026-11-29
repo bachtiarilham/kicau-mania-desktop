@@ -44,7 +44,7 @@ func (u *usecase) Engine(ctx context.Context, method, path string, body map[stri
 	if !strings.HasPrefix(path, "/api/v1/") || strings.Contains(path, "bootstrap") || strings.Contains(path, "/file") {
 		return nil, errors.New("Endpoint engine tidak diizinkan")
 	}
-	allowed := false
+	allowed := method == "GET" && path == "/api/v1/restreams"
 	for _, p := range []string{"setup/", "media/sessions", "channels", "recordings", "desktop/", "local/status"} {
 		allowed = allowed || strings.HasPrefix(strings.TrimPrefix(path, "/api/v1/"), p)
 	}

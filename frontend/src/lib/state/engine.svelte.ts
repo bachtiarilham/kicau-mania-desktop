@@ -1,11 +1,17 @@
 import { api, message, type Row } from "$lib/services/api";
 import { isActiveSession, readSession } from "./session-state";
 import { arenaCameraID } from "$lib/components/cameras/camera-slots";
+type Restream = { channel_id: string; target: string };
+type Relay = Restream & { state: string };
+
 class Engine {
   overlay = $state(false);
   draftID = $state("");
   session = $state<Row | null>(null);
   channels = $state<Row[]>([]);
+  publicEnabled = $state(true);
+  private publicTargets = $state<string[]>([]);
+  private publicRelays = $state<Relay[] | null>(null);
   networks = $state<Row[]>([]);
   configuration = $state<Row | null>(null);
   pairing = $state<Row>({ paired: false });
@@ -20,6 +26,24 @@ class Engine {
   private refreshVersion = 0;
   get running() { return !!this.session?.id && ["RUNNING", "DEGRADED"].includes(this.session.state); }
   get active() { return isActiveSession(this.session); }
+  get publicRestreams(): Restream[] {
+    return this.channels.flatMap(({ id }) => {
+      const target = `public-${id}`;
+      return typeof id === "string" && id !== arenaCameraID && this.publicTargets.includes(target)
+        ? [{ channel_id: id, target }]
+        : [];
+    });
+  }
+  get publicRelayStatus(): string | null {
+    if (!this.active || !Array.isArray(this.session?.restreams)) return null;
+    const expected = (this.session.restreams as Restream[]).filter(({ channel_id, target }) => target === `public-${channel_id}`);
+    if (!expected.length) return null;
+    if (!this.connected || !this.publicRelays) return "Status relay publik belum tersedia";
+    const running = expected.filter(({ channel_id, target }) => this.publicRelays?.some((relay) =>
+      relay.channel_id === channel_id && relay.target === target && relay.state === "RUNNING",
+    )).length;
+    return `Relay publik ${running}/${expected.length} aktif`;
+  }
   async connect(readOnly = false) {
     this.error = "";
     if (readOnly) {
@@ -74,6 +98,8 @@ class Engine {
         if (stale()) return;
         this.pairing = pairing;
         this.channels = [];
+        this.publicTargets = [];
+        this.publicRelays = null;
         this.session = null;
         this.connected = true;
         this.error = "";
@@ -85,14 +111,19 @@ class Engine {
       // Session belongs to this status snapshot. A separate session request can
       // race Start/Stop or a backend restart and restore an obsolete UI state.
       const session = readSession(status.session);
-      const [channels, pairing] = await Promise.all([
+      const hasPublicRelay = isActiveSession(session) && Array.isArray(session?.restreams) &&
+        (session.restreams as Restream[]).some(({ channel_id, target }) => target === `public-${channel_id}`);
+      const [channels, pairing, relays] = await Promise.all([
         api.engine<Row[]>("GET", "/api/v1/channels"),
         api.engine<Row>("GET", "/api/v1/desktop/cloud"),
+        hasPublicRelay ? api.engine<Relay[]>("GET", "/api/v1/restreams").catch(() => null) : null,
       ]);
       if (stale()) return;
       if (!Array.isArray(channels)) throw Error("Daftar channel engine tidak valid");
       this.channels = channels;
       this.session = session;
+      this.publicTargets = Array.isArray(status.targets) ? status.targets.filter((target) => typeof target === "string") : [];
+      this.publicRelays = Array.isArray(relays) ? relays : null;
       this.pairing = pairing;
       this.connected = true;
       this.error = "";
@@ -110,10 +141,11 @@ class Engine {
       const session = readSession(await api.engine("POST", "/api/v1/media/sessions", {
         id,
         channels: this.channels.filter((c) => c.id !== arenaCameraID).map((c) => c.id),
-        restreams: [],
+        restreams: this.publicEnabled ? this.publicRestreams : [],
         ...(competition ? { competition } : {}),
       }));
       if (!session) throw Error("Engine tidak mengembalikan sesi yang dimulai");
+      this.publicRelays = null;
       this.session = session;
       this.error = "";
     } catch (e) {

@@ -1,0 +1,19 @@
+<script lang="ts">
+  import { engine } from "$lib/state/engine.svelte";
+
+  let { disabled = false }: { disabled?: boolean } = $props();
+</script>
+
+{#if engine.publicRelayStatus}
+  <span class="text-xs text-muted-foreground" role="status">{engine.publicRelayStatus}</span>
+{:else if !engine.active && engine.publicRestreams.length > 0}
+  <label class="inline-flex items-center gap-2 text-xs text-foreground">
+    <input
+      type="checkbox"
+      bind:checked={engine.publicEnabled}
+      disabled={disabled || engine.busy || !engine.connected}
+      class="size-4 accent-primary"
+    />
+    Siaran publik ({engine.publicRestreams.length} kamera)
+  </label>
+{/if}
