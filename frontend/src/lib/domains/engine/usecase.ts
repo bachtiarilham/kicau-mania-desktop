@@ -34,7 +34,7 @@ export function resolvePublicRelayStatus(params: {
   const running = expected.filter(({ channel_id, target }) =>
     publicRelays.some((relay) => relay.channel_id === channel_id && relay.target === target && relay.state === "RUNNING"),
   ).length;
-  return `Relay publik ${running}/${expected.length} aktif`;
+  return `Relay pilot ${running}/${expected.length} aktif`;
 }
 
 export class EngineUseCase {

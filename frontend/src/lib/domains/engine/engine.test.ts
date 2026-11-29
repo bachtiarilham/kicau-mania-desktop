@@ -115,12 +115,31 @@ describe("engine setup and failure states", () => {
       return { paired: false };
     });
     await engine.refresh();
-    expect(engine.publicRelayStatus).toBe("Relay publik 1/1 aktif");
+    expect(engine.publicRelayStatus).toBe("Relay pilot 1/1 aktif");
     relayAvailable = false;
     await engine.refresh();
     expect(engine.publicRelayStatus).toBe("Status relay publik belum tersedia");
     expect(engine.running).toBe(true);
     expect(engine.connected).toBe(true);
+  });
+  it("uses cloud broadcast instead of pilot targets after pairing", async () => {
+    transport.bootstrap.mockResolvedValue({ networks: [] });
+    transport.engine.mockImplementation(async (method: string, path: string) => {
+      if (method === "POST") return { id: "round", state: "STARTING" };
+      if (path === "/api/v1/local/status") {
+        return { configured: true, public_broadcast_supported: true, targets: ["public-g01"] };
+      }
+      if (path === "/api/v1/channels") return [{ id: "g01" }, { id: "arena-overview" }];
+      return { paired: true, arena_id: "3" };
+    });
+    await engine.refresh();
+    await engine.start("round");
+    expect(transport.engine).toHaveBeenCalledWith("POST", "/api/v1/media/sessions", {
+      id: "round",
+      channels: ["g01"],
+      restreams: [],
+      public_broadcast: true,
+    });
   });
   it("does not overwrite a newly started session with an older polling response", async () => {
     engine.connected = true;

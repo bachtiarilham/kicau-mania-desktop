@@ -14,6 +14,6 @@
       disabled={disabled || engine.busy || !engine.connected}
       class="size-4 accent-primary"
     />
-    Siaran publik ({engine.publicCameraCount} kamera)
+    {engine.automaticBroadcast ? "Siaran publik" : "Siaran publik pilot"} ({engine.publicCameraCount} kamera)
   </label>
 {/if}
