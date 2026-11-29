@@ -5,7 +5,7 @@
 Tes Go local-app/desktop serta pemeriksaan frontend dijalankan terpisah. Unit test logika memakai fixture metadata/HTTP, tanpa menghasilkan stream. Tidak ada mode mock runtime.
 
 ```powershell
-./scripts/test-native.ps1 -NVRRTSPURL 'rtsp://127.0.0.1:8554/gantangan01' -FFmpeg 'D:/ilham/app/ffmpeg/bin/ffmpeg.exe' -MediaMTX 'D:/ilham/workdir/go/kicau-mania/local-app/bin/mediamtx.exe'
+./scripts/test-native.ps1 -NVRRTSPURL 'rtsp://127.0.0.1:8554/gantangan01' -FFmpeg 'D:/ilham/app/ffmpeg/bin/ffmpeg.exe' -MediaMTX 'D:/ilham/workdir/go/kicau-mania/local-app/runtime/tools/mediamtx.exe'
 ```
 
 Sumber harus NVR nyata HEVC; environment KICAU_TEST_NVR_RTSP_URL dapat dipakai untuk menjaga credential dari riwayat command. Test tidak mengubah pengaturan NVR atau menghentikan engine operasional. Relay/recording pengujian memakai port/direktori terpisah, tanpa upload cloud.
