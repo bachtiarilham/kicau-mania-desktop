@@ -409,6 +409,7 @@
     </thead>
     <tbody>
       {#each rows as r (r.id)}
+        {@const localStatus = isCloud ? "—" : r.state === "HELD" ? "Belum selesai" : r.state === "UNAVAILABLE" ? "Rekaman tidak tersedia" : r.state}
         <tr>
           <!-- Kolom Rekaman: Human Readable -->
           <td>
@@ -459,11 +460,11 @@
 
           <!-- Status Lokal -->
           <td>
-            <span class="chip">{isCloud ? "—" : r.state === "HELD" ? "Belum selesai" : r.state === "UNAVAILABLE" ? "Rekaman tidak tersedia" : r.state}</span>
+            <span class="chip">{localStatus}</span>
             {#if r.video_issue && r.state !== "UNAVAILABLE"}
               <p class="mt-1 text-xs text-amber-500" title="Rekaman ini mungkin tidak lengkap atau tidak dapat diputar dengan lancar.">Rekaman Terbatas</p>
             {/if}
-            {#if r.error}
+            {#if r.error?.trim() && r.error.trim() !== localStatus}
               <p class="mt-1 text-xs text-destructive">{r.error}</p>
             {/if}
           </td>
