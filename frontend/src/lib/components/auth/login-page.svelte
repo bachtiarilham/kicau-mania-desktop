@@ -30,17 +30,31 @@
   let savingUrl = $state(false);
   let urlMessage = $state("");
 
-  const fixtureEmails: Record<UserRole, string> = {
+  const fixtureEmails: Record<Exclude<UserRole, "superadmin">, string> = {
     juri: "juri.1@mock.kicau.test",
     operator: "operator.a@mock.kicau.test",
     admin: "admin@mock.kicau.test",
-    superadmin: "superadmin@mock.kicau.test",
   };
 
-  function handleAutoFill(role: UserRole) {
+  function handleAutoFill(role: Exclude<UserRole, "superadmin">) {
     email = fixtureEmails[role];
     password = "KicauMock2026!";
     error = "";
+  }
+
+  async function fillSuperadmin() {
+    if (busy || savingUrl) return;
+    busy = true;
+    error = "";
+    try {
+      const saved = await api.superadminAutofill();
+      email = saved.email;
+      password = saved.password;
+    } catch (err) {
+      error = message(err);
+    } finally {
+      busy = false;
+    }
   }
 
   onMount(() => {
@@ -55,6 +69,7 @@
   });
 
   async function handleSaveCloudUrl() {
+    if (busy || savingUrl) return;
     if (![currentCloudUrl, localUrl, rtspBase].every((url) => url.trim())) {
       urlMessage = "Gagal menyimpan. Isi alamat Cloud, API arena, dan RTSP.";
       return;
@@ -70,6 +85,10 @@
         local_url: localUrl.trim(),
         rtsp_base: rtspBase.trim(),
       });
+      if (existing.cloud_url !== currentCloudUrl.trim()) {
+        email = "";
+        password = "";
+      }
       urlMessage = restartNeeded
         ? "Alamat disimpan. Buka ulang aplikasi untuk memakai API arena yang baru."
         : "Alamat server disimpan.";
@@ -82,6 +101,7 @@
 
   async function handleFormSubmit(e: Event) {
     e.preventDefault();
+    if (busy || savingUrl) return;
     dismissSessionError = true;
     if (!email.trim() || !password) {
       error = "Silakan masukkan email dan kata sandi.";
@@ -171,7 +191,8 @@
           </button>
           <button
             type="button"
-            onclick={() => handleAutoFill("superadmin")}
+            onclick={() => void fillSuperadmin()}
+            disabled={busy || savingUrl}
             class="rounded bg-accent px-2 py-1 text-[11px] font-semibold text-violet-400 hover:bg-accent/80 cursor-pointer"
           >
             Auto: Superadmin

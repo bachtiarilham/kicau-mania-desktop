@@ -1,5 +1,28 @@
 package bindings
 
+import (
+	"errors"
+	"strings"
+)
+
+type superadminCredentials struct {
+	CloudURL string `json:"cloud_url"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (d *Desktop) SuperadminAutofill() (superadminCredentials, error) {
+	var saved superadminCredentials
+	if err := d.container.Store.Load("superadmin-autofill.bin", &saved, true); err != nil {
+		return superadminCredentials{}, errors.New("Autofill Superadmin belum disiapkan di profil Windows ini.")
+	}
+	configured := strings.TrimSuffix(strings.TrimRight(d.container.ConfigUC.GetConfig().CloudURL, "/"), "/api/v1")
+	if saved.CloudURL != configured || saved.Email == "" || saved.Password == "" {
+		return superadminCredentials{}, errors.New("Autofill Superadmin tidak tersedia untuk server ini.")
+	}
+	return saved, nil
+}
+
 func (d *Desktop) Login(email, password string) (map[string]any, error) {
 	return d.container.AuthUC.Login(d.ctx, email, password)
 }

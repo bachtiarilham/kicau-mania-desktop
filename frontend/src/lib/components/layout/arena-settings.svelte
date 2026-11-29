@@ -7,7 +7,15 @@
   import { arenaCameraID, gantanganCameraID, gantanganChannels } from "$lib/components/cameras/camera-slots";
 
   type Camera = { id: string; ip: string; source: string };
+  type PublicStream = {
+    channel_id: string;
+    host: string;
+    username: string;
+    password?: string;
+    has_password: boolean;
+  };
   type Settings = {
+    public_streams?: PublicStream[];
     server_ip: string;
     judge_ips: string[];
     nvr_ip: string;
@@ -49,6 +57,23 @@
     }
   }
 
+  const availablePublicCameras = $derived(cameras.filter((camera) =>
+    camera.id !== arenaCameraID && camera.source.trim() &&
+    !settings?.public_streams?.some((stream) => stream.channel_id === camera.id)
+  ));
+
+  function addPublicStream() {
+    const camera = availablePublicCameras[0];
+    if (!camera || !settings?.public_streams) return;
+    settings.public_streams.push({
+      channel_id: camera.id,
+      host: "ingest-dev.megaallstararena.com:1936",
+      username: `publisher_${camera.id}`,
+      password: "",
+      has_password: false,
+    });
+  }
+
   onMount(() => { void load(); });
 
   async function save(event: SubmitEvent) {
@@ -60,6 +85,9 @@
     try {
       await api.engine("POST", endpoint, {
         ...$state.snapshot(settings),
+        public_streams: settings.public_streams?.map(({ channel_id, host, username, password }) => ({
+          channel_id, host: host.trim(), username: username.trim(), password,
+        })),
         judge_ips: settings.judge_ips.map((ip) => ip.trim()).filter(Boolean),
         nvr_ip: settings.nvr_ip.trim(),
         channels: cameras.map(({ id, ip, source }) => ({ id, ip: ip.trim(), source: source.trim() })),
@@ -220,6 +248,60 @@
             error = message(failure);
           }
         }}>Pilih Folder</Button>
+      </fieldset>
+      <fieldset class="panel space-y-3" disabled={saving || loading}>
+        <legend class="text-sm font-bold">Siaran publik ke web</legend>
+        {#if settings.public_streams}
+          <p class="text-xs text-muted-foreground">Pilih kamera yang akan tersedia untuk siaran publik. Gunakan akun publisher MediaMTX untuk kamera tersebut.</p>
+          {#each settings.public_streams as stream, index (stream)}
+            <div class="grid gap-2 border-b border-border pb-3 md:grid-cols-2 xl:grid-cols-[1fr_2fr_1.5fr_1.5fr_auto] xl:items-end">
+              <label class="field">
+                Kamera
+                <select
+                  value={stream.channel_id}
+                  disabled={stream.has_password}
+                  onchange={(event) => {
+                    stream.channel_id = event.currentTarget.value;
+                    stream.username = `publisher_${stream.channel_id}`;
+                  }}
+                  class="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
+                >
+                  <option value={stream.channel_id}>{stream.channel_id}</option>
+                  {#each availablePublicCameras as camera (camera.id)}
+                    <option value={camera.id}>{camera.id}</option>
+                  {/each}
+                </select>
+              </label>
+              <label class="field">
+                Host ingest RTMPS
+                <Input bind:value={stream.host} placeholder="ingest-dev.megaallstararena.com:1936" required spellcheck={false} />
+              </label>
+              <label class="field">
+                Username publisher
+                <Input bind:value={stream.username} required autocomplete="off" spellcheck={false} />
+              </label>
+              <label class="field">
+                Password publisher
+                <Input
+                  type="password"
+                  bind:value={stream.password}
+                  required={!stream.has_password}
+                  placeholder={stream.has_password ? "Kosongkan untuk mempertahankan" : "Masukkan password publisher"}
+                  autocomplete="new-password"
+                />
+              </label>
+              <Button type="button" variant="outline" onclick={() => settings?.public_streams?.splice(index, 1)}>
+                Hapus
+              </Button>
+            </div>
+          {/each}
+          <Button type="button" variant="outline" disabled={availablePublicCameras.length === 0} onclick={addPublicStream}>
+            Tambah kamera siaran
+          </Button>
+          <p class="text-xs text-muted-foreground">Simpan pengaturan, lalu mulai ulang Local App agar pilihan Siaran publik muncul sebelum sesi berikutnya.</p>
+        {:else}
+          <p class="text-xs text-muted-foreground">Perbarui Local App untuk mengatur siaran publik dari sini.</p>
+        {/if}
       </fieldset>
       <div class="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving || loading}>{saving ? "Menyimpan…" : "Simpan pengaturan arena"}</Button>

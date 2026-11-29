@@ -22,6 +22,8 @@ export const api = {
   ) => call<T>("RoundAction", arenaID, roundID, action, expectedStatus),
   login: (email: string, password: string) =>
     call<Row>("Login", email, password),
+  superadminAutofill: () =>
+    call<{ email: string; password: string }>("SuperadminAutofill"),
   logout: () => call("Logout"),
   pair: (arena: string) => call<Row>("Pair", arena),
   revoke: (id: string) => call("Revoke", id),
