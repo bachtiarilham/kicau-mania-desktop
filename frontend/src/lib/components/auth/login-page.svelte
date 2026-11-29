@@ -30,17 +30,16 @@
   let savingUrl = $state(false);
   let urlMessage = $state("");
 
+  const fixtureEmails: Record<UserRole, string> = {
+    juri: "juri.1@mock.kicau.test",
+    operator: "operator.a@mock.kicau.test",
+    admin: "admin@mock.kicau.test",
+    superadmin: "superadmin@mock.kicau.test",
+  };
+
   function handleAutoFill(role: UserRole) {
-    if (role === "juri") {
-      email = "juri.1@mock.kicau.test";
-      password = "KicauMock2026!";
-    } else if (role === "operator") {
-      email = "operator.a@mock.kicau.test";
-      password = "KicauMock2026!";
-    } else {
-      email = "admin@mock.kicau.test";
-      password = "KicauMock2026!";
-    }
+    email = fixtureEmails[role];
+    password = "KicauMock2026!";
     error = "";
   }
 
@@ -146,9 +145,9 @@
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
           <h2 class="text-sm font-bold text-foreground">Masuk ke Server Cloud</h2>
-          <p class="text-xs text-muted-foreground">Gunakan akun Admin, Operator, atau Juri yang terdaftar di server.</p>
+          <p class="text-xs text-muted-foreground">Gunakan akun Superadmin, Admin, Operator, atau Juri yang terdaftar di server.</p>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onclick={() => handleAutoFill("juri")}
@@ -170,6 +169,13 @@
           >
             Auto: Admin
           </button>
+          <button
+            type="button"
+            onclick={() => handleAutoFill("superadmin")}
+            class="rounded bg-accent px-2 py-1 text-[11px] font-semibold text-violet-400 hover:bg-accent/80 cursor-pointer"
+          >
+            Auto: Superadmin
+          </button>
         </div>
       </div>
 
@@ -186,6 +192,7 @@
           <div class="relative">
             <Input
               id="login-email"
+              autocomplete="username"
               type="email"
               bind:value={email}
               placeholder="admin@mock.kicau.test"
@@ -200,6 +207,7 @@
           <div class="relative">
             <Input
               id="login-pwd"
+              autocomplete="current-password"
               type="password"
               bind:value={password}
               placeholder="••••••••"
