@@ -9,7 +9,8 @@ class Engine {
   draftID = $state("");
   session = $state<Row | null>(null);
   channels = $state<Row[]>([]);
-  publicEnabled = $state(true);
+  publicEnabled = $state(false);
+  private publicBroadcastSupported = $state(false);
   private publicTargets = $state<string[]>([]);
   private publicRelays = $state<Relay[] | null>(null);
   networks = $state<Row[]>([]);
@@ -34,7 +35,23 @@ class Engine {
         : [];
     });
   }
+  get automaticBroadcast(): boolean {
+    return this.publicBroadcastSupported && this.pairing.paired === true;
+  }
+  get publicCameraCount(): number {
+    return this.automaticBroadcast
+      ? this.channels.filter(({ id }) => id !== arenaCameraID).length
+      : this.publicRestreams.length;
+  }
   get publicRelayStatus(): string | null {
+    if (this.active && this.session?.public_broadcast) {
+      if (this.session.public_broadcast_state === "FAILED") return "Siaran publik gagal disiapkan. Sesi lokal tetap berjalan.";
+      if (this.session.public_broadcast_state !== "PUBLISHING") return "Menyiapkan siaran publik…";
+      if (!this.publicRelays) return "Status relay publik belum tersedia";
+      const active = this.publicRelays.filter(({ target, state }) => target.startsWith("live-") && state === "RUNNING").length;
+      const count = this.session.channels.filter((id: string) => id !== arenaCameraID).length;
+      return `Relay publik ${active}/${count} aktif`;
+    }
     if (!this.active || !Array.isArray(this.session?.restreams)) return null;
     const expected = (this.session.restreams as Restream[]).filter(({ channel_id, target }) => target === `public-${channel_id}`);
     if (!expected.length) return null;
@@ -82,6 +99,7 @@ class Engine {
       if (stale()) return;
       if (typeof status.configured !== "boolean")
         throw Error("Status konfigurasi engine tidak valid");
+      this.publicBroadcastSupported = status.public_broadcast_supported === true;
       this.notice = status.advice || status.capacity_notice || "";
       if (readOnly) {
         const channels = status.configured ? await api.engine<Row[]>("GET", "/api/v1/channels") : [];
@@ -111,8 +129,8 @@ class Engine {
       // Session belongs to this status snapshot. A separate session request can
       // race Start/Stop or a backend restart and restore an obsolete UI state.
       const session = readSession(status.session);
-      const hasPublicRelay = isActiveSession(session) && Array.isArray(session?.restreams) &&
-        (session.restreams as Restream[]).some(({ channel_id, target }) => target === `public-${channel_id}`);
+      const hasPublicRelay = isActiveSession(session) && (session?.public_broadcast || Array.isArray(session?.restreams) &&
+        (session.restreams as Restream[]).some(({ channel_id, target }) => target === `public-${channel_id}`));
       const [channels, pairing, relays] = await Promise.all([
         api.engine<Row[]>("GET", "/api/v1/channels"),
         api.engine<Row>("GET", "/api/v1/desktop/cloud"),
@@ -141,7 +159,8 @@ class Engine {
       const session = readSession(await api.engine("POST", "/api/v1/media/sessions", {
         id,
         channels: this.channels.filter((c) => c.id !== arenaCameraID).map((c) => c.id),
-        restreams: this.publicEnabled ? this.publicRestreams : [],
+        restreams: this.publicEnabled && !this.automaticBroadcast ? this.publicRestreams : [],
+        ...(this.publicEnabled && this.automaticBroadcast ? { public_broadcast: true } : {}),
         ...(competition ? { competition } : {}),
       }));
       if (!session) throw Error("Engine tidak mengembalikan sesi yang dimulai");

@@ -6,7 +6,7 @@
 
 {#if engine.publicRelayStatus}
   <span class="text-xs text-muted-foreground" role="status">{engine.publicRelayStatus}</span>
-{:else if !engine.active && engine.publicRestreams.length > 0}
+{:else if !engine.active && engine.publicCameraCount > 0}
   <label class="inline-flex items-center gap-2 text-xs text-foreground">
     <input
       type="checkbox"
@@ -14,6 +14,6 @@
       disabled={disabled || engine.busy || !engine.connected}
       class="size-4 accent-primary"
     />
-    Siaran publik ({engine.publicRestreams.length} kamera)
+    Siaran publik ({engine.publicCameraCount} kamera)
   </label>
 {/if}
