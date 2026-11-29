@@ -22,12 +22,15 @@ Dokumen ini adalah aturan utama (*Project Rules*) yang **wajib dipatuhi secara o
 
 ## 2. Aturan Arsitektur Frontend & State Management (Svelte 5)
 - **Svelte 5 Runes:** Seluruh state reaktif wajib menggunakan Runes murni Svelte 5 (`$state`, `$derived`, `$effect`, `$props`). Dilarang mencampuradukkan sintaks Svelte 3/4 seperti `let x = ...` untuk reaktivitas atau `$: ...`.
-- **Pola Modul Domain:** Kelompokkan komponen berbasis domain fitur di dalam `frontend/src/lib/components/{auth, cameras, juri, operator, recordings, sessions}`.
-- **Pemisahan Layer:**
-  - `lib/models/`: Struktur data dan tipe TypeScript murni terpusat.
-  - `lib/services/`: Pemanggilan API HTTP / Wails Go bindings. Dilarang meletakkan logika render UI di layer service.
-  - `lib/state/`: State global tersinkronisasi (`round.svelte.ts`, `auth.svelte.ts`, `engine.svelte.ts`).
-  - `lib/components/`: Presentational & interactive UI (decomposed menjadi sub-komponen single-responsibility, hindari fat component >250 baris).
+- **Pola Modul Domain (Vertical Slice Domain-First):** Selaras dengan `kicau-mania-web`, kelompokkan kode frontend berdasarkan domain fitur di dalam `frontend/src/lib/domains/{auth, cameras, engine, operator, recordings, rounds, sessions}`.
+- **Struktur Setiap Domain (`lib/domains/<domain>/`):**
+  - `model.ts`: Struktur data, entitas, dan tipe TypeScript murni domain.
+  - `repository.ts` / `usecase.ts` (jika diperlukan): Pemanggilan API / Wails Go bindings dan logika bisnis murni tanpa UI.
+  - `handler.svelte.ts`: State reaktif Svelte 5 Runes dan orkestrasi domain.
+  - `components/`: Presentational & interactive UI khusus domain (decomposed menjadi sub-komponen single-responsibility, hindari fat component >250 baris).
+- **Lapisan Bersama (`lib/shared/` & `lib/components/`):**
+  - `lib/shared/`: Client HTTP / Wails Go bindings bersama (`api.ts`) dan utilitas lintas domain.
+  - `lib/components/{ui, shared}/`: Komponen UI generik (shadcn-svelte) dan komponen bersama lintas domain.
 - **Sinkronisasi Multi-Window:** Seluruh perubahan timer ronde dan rotasi juri wajib disinkronkan melalui `BroadcastChannel("kicau_round_sync_channel")`.
 
 ---

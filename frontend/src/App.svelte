@@ -13,18 +13,18 @@
     Menu,
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
-  import SettingsPage from "$lib/components/layout/settings-page.svelte";
-  import ArenaSettings from "$lib/components/layout/arena-settings.svelte";
-  import Recordings from "$lib/components/recordings/recordings-page.svelte";
-  import SessionBar from "$lib/components/sessions/session-bar.svelte";
-  import LoginPage from "$lib/components/auth/login-page.svelte";
-  import OperatorDashboard from "$lib/components/operator/operator-dashboard.svelte";
-  import RoundChecklistPage from "$lib/components/checklist/round-checklist-page.svelte";
-  import ZoneGrid3x2 from "$lib/components/cameras/zone-grid-3x2.svelte";
-  import { api, message } from "$lib/services/api";
-  import { engine } from "$lib/state/engine.svelte";
-  import { auth } from "$lib/state/auth.svelte";
-  import { roundStore } from "$lib/state/round.svelte";
+  import SettingsPage from "$lib/domains/engine/components/settings-page.svelte";
+  import ArenaSettings from "$lib/domains/engine/components/arena-settings.svelte";
+  import Recordings from "$lib/domains/recordings/components/recordings-page.svelte";
+  import SessionBar from "$lib/domains/sessions/components/session-bar.svelte";
+  import LoginPage from "$lib/domains/auth/components/login-page.svelte";
+  import OperatorDashboard from "$lib/domains/operator/components/operator-dashboard.svelte";
+  import RoundChecklistPage from "$lib/domains/rounds/components/round-checklist-page.svelte";
+  import ZoneGrid3x2 from "$lib/domains/cameras/components/zone-grid-3x2.svelte";
+  import { api, message } from "$lib/shared/api";
+  import { engine } from "$lib/domains/engine/handler.svelte";
+  import { auth } from "$lib/domains/auth/handler.svelte";
+  import { roundStore } from "$lib/domains/rounds/handler.svelte";
 
   let tab = $state("operator");
   let sidebarOpen = $state(true);
