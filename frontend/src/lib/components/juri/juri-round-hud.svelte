@@ -19,7 +19,8 @@
     : getJudgeAssignedZone(judgeIndex, roundStore.nextZoneElapsed));
   const judgeName = $derived((judgeIndex === null ? "" : roundStore.jurors[judgeIndex]) || auth.userName || "—");
 
-  const showJudgeTimer = $derived(auth.role === "juri");
+  const isJudge = $derived(auth.role === "juri");
+  const showJudgeTimer = $derived(isJudge && roundStore.judgeHasRoundAssignment);
   const remaining = $derived(
     `${String(Math.floor(roundStore.roundRemainingSeconds / 60)).padStart(2, "0")}:${String(roundStore.roundRemainingSeconds % 60).padStart(2, "0")}`,
   );
@@ -38,7 +39,7 @@
     {#if showJudgeTimer && roundStore.state !== "IDLE"}
       <span class="mx-auto mb-2 font-mono text-xs font-bold text-red-500" role="timer" title="Sisa ronde">{remaining}</span>
     {/if}
-    {#if assignedZone && (!showJudgeTimer || roundStore.judgeRoundActive)}
+    {#if assignedZone && (!isJudge || roundStore.judgeRoundActive)}
       <span class="mx-auto rounded-md bg-accent px-2 py-1 text-xs font-semibold text-primary" title={`Zona ${assignedZone}`}>{assignedZone}</span>
     {/if}
     <div class="flex-1"></div>
@@ -82,7 +83,7 @@
         </dl>
       </section>
 
-      {#if roundStore.roundId && judgeIndex !== null && (!showJudgeTimer || roundStore.judgeRoundActive)}
+      {#if roundStore.roundId && judgeIndex !== null && (!isJudge || roundStore.judgeRoundActive)}
         <section aria-label="Zona penilaian">
           <h2 class="px-5 pb-2 text-[9px] tracking-[.2em] text-muted-foreground uppercase">Zona penilaian</h2>
           <div class="space-y-1 px-3">

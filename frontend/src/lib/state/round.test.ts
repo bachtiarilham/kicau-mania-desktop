@@ -114,6 +114,33 @@ describe("official round timetable", () => {
     }
   });
 
+  it("only enables the judge timer for an assignment in the current round", async () => {
+    auth.login("juri", "judge@example.test", "Juri 2", "99", round.arenaId);
+    const call = vi.spyOn(api, "engine").mockResolvedValue({
+      ...round, state: "RUNNING", runId: "first-run", elapsedMs: 120_000,
+    });
+    const stopFollowing = roundStore.followArena(round.arenaId);
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(roundStore.judgeRoundActive).toBe(true);
+      expect(roundStore.judgeHasRoundAssignment).toBe(false);
+      call.mockResolvedValue({
+        ...round, roundId: "round-2", jurorIds: ["1", "99"],
+        state: "RUNNING", runId: "second-run", elapsedMs: 30_000,
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(roundStore.judgeHasRoundAssignment).toBe(true);
+      expect(roundStore.roundRemainingSeconds).toBe(570);
+      call.mockResolvedValue({
+        ...round, roundId: "round-3", state: "RUNNING", runId: "third-run", elapsedMs: 0,
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(roundStore.judgeHasRoundAssignment).toBe(false);
+    } finally {
+      stopFollowing();
+    }
+  });
+
   it("leaves Cloud running after an early stop and restarts the clock", async () => {
     const call = vi.spyOn(api, "engine");
     call.mockResolvedValue({ ...round, state: "RUNNING", elapsedMs: 0 });

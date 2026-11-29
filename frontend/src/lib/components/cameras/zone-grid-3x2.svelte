@@ -56,6 +56,10 @@
 
   $effect(() => {
     if (auth.role !== "juri") return;
+    if (!roundStore.judgeHasRoundAssignment) {
+      notice = "";
+      return;
+    }
     const { runId, state, roundRemainingSeconds } = roundStore;
     const zone = selectedZone;
     if (!runId) return;
@@ -201,7 +205,7 @@
 
     <!-- 3x2 Grid Filling Remainder of the Screen -->
     <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:p-3">
-      {#if auth.role === "juri"}
+      {#if auth.role === "juri" && roundStore.judgeHasRoundAssignment}
         <RoundProgress />
         {#if notice}
           <div role="status" class="mx-auto shrink-0 rounded-xl border border-primary/40 bg-card px-8 py-2 text-center text-xl font-bold text-primary shadow-lg">
@@ -211,7 +215,7 @@
       {/if}
       {#if !selectedZone}
         <p class="grid min-h-0 flex-1 place-items-center text-center text-sm text-muted-foreground" role="status">
-          {roundStore.judgeRoundActive ? "Akun ini belum cocok dengan nama juri pada ronde aktif." : "Menunggu operator memulai ronde."}
+          {roundStore.judgeRoundActive && !roundStore.judgeHasRoundAssignment ? "Anda tidak terdaftar sebagai juri pada ronde aktif." : "Menunggu operator memulai ronde."}
         </p>
       {:else}
       <div

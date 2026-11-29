@@ -110,6 +110,7 @@ class RoundStore {
   private anchor = 0;
   runId = $state("");
   judgeRoundActive = $derived(this.state === "RUNNING" && this.roundRemainingSeconds > 0);
+  judgeHasRoundAssignment = $derived(this.roundId !== "" && this.judgeIndex !== null);
 
   constructor() {
     if (typeof localStorage === "undefined") return;
