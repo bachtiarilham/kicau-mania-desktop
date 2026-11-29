@@ -14,7 +14,6 @@ Jadwal rotasi, checklist otomatis, dan sinkronisasi LAN yang ditargetkan dijelas
 
 ### 2. Cara User Mengakses Fitur
 - Pengguna dengan role **`juri`** otomatis masuk ke layar ini saat login.
-- Pengguna dengan role **`admin`** dapat membuka tab **`Monitor Juri (Grid 3x2)`** pada bilah samping.
 
 ### 3. Keyboard Shortcut
 - `1` s/d `6` : Membuka mode full-focus pada kamera gantangan ke-1 hingga ke-6 di grid aktif.

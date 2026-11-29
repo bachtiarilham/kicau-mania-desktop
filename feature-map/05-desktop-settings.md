@@ -48,7 +48,7 @@ Simpan pengaturan untuk memperbarui `.env` Local App. Mulai ulang Local App saat
 - **Fungsi:** Mengatur URL backend edge (`http://127.0.0.1:8090`), folder penyimpanan lokal, ambang batas desibel mikrofon gantangan (*Noise Gate / Active dBFS*), dan subnet penonton LAN.
 
 ### 2. Cara User Mengakses Fitur
-- Klik tab menu samping: **`Pengaturan desktop`** (Khusus role `admin`).
+- Superadmin membuka **Pengaturan desktop** dari menu samping.
 
 ### 3. DOM Element / Selector yang Digunakan
 | Elemen | Selector / ID | Tipe |

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"kicau.desktop/cctv/internal/auth"
 	"kicau.desktop/cctv/internal/config"
 )
 
@@ -224,7 +225,7 @@ func (c *Client) Login(ctx context.Context, email, password string) (map[string]
 		chosenScoped := false
 		for _, s := range pre.AccessibleScopes {
 			role := strings.ToUpper(s.Role)
-			if s.ScopeID == "" || (role != "SUPERADMIN" && role != "ADMIN" && role != "OPERATOR" && role != "JUDGE" && role != "JURI") {
+			if s.ScopeID == "" || !auth.IsDesktopRole(role) {
 				continue
 			}
 			if role == "SUPERADMIN" && s.ScopeType == "GLOBAL" {
@@ -241,7 +242,7 @@ func (c *Client) Login(ctx context.Context, email, password string) (map[string]
 			}
 		}
 		if chosen == "" {
-			return nil, errors.New("Akun tidak memiliki akses Superadmin, Admin, Operator, atau Juri")
+			return nil, errors.New("Akun tidak memiliki akses Superadmin, Operator, atau Juri")
 		}
 		v = tokenResponse{}
 		r, e = c.raw(ctx, "POST", "/auth/select-scope", map[string]any{

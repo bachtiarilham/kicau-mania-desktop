@@ -12,6 +12,7 @@
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { auth, type UserRole } from "$lib/domains/auth/handler.svelte";
+  import { loginDesktopRole } from "$lib/domains/auth/model";
   import { roundStore } from "$lib/domains/rounds/handler.svelte";
   import { api, message } from "$lib/shared/api";
 
@@ -33,7 +34,6 @@
   const fixtureEmails: Record<Exclude<UserRole, "superadmin">, string> = {
     juri: "juri.1@mock.kicau.test",
     operator: "operator.a@mock.kicau.test",
-    admin: "admin@mock.kicau.test",
   };
 
   function handleAutoFill(role: Exclude<UserRole, "superadmin">) {
@@ -112,25 +112,8 @@
     error = "";
     try {
       const profile = await api.login(email.trim(), password);
-      let role: UserRole = "operator";
-      const roles: string[] = Array.isArray(profile?.roles)
-        ? profile.roles.map((r: any) => String(r).toUpperCase())
-        : [];
-      const arenaRoles: string[] = Array.isArray(profile?.arena_roles)
-        ? profile.arena_roles.map((r: any) => String(r?.role || "").toUpperCase())
-        : [];
-      const activeRole = String(profile?.active_scope?.role || "").toUpperCase();
-      const allRoles = activeRole ? [activeRole] : [...roles, ...arenaRoles];
-
-      if (allRoles.includes("SUPERADMIN")) {
-        role = "superadmin";
-      } else if (allRoles.includes("ADMIN")) {
-        role = "admin";
-      } else if (allRoles.includes("OPERATOR")) {
-        role = "operator";
-      } else if (allRoles.includes("JUDGE") || allRoles.includes("JURI")) {
-        role = "juri";
-      }
+      const role = loginDesktopRole(profile);
+      if (!role) throw Error("Akun ini tidak memiliki akses desktop.");
 
       const userName = profile?.name || profile?.nickname || "";
       const arenaId = profile?.active_scope?.arena_id || profile?.arena_roles?.[0]?.arena_id || profile?.arena_id || "";
@@ -165,7 +148,7 @@
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
           <h2 class="text-sm font-bold text-foreground">Masuk ke Server Cloud</h2>
-          <p class="text-xs text-muted-foreground">Gunakan akun Superadmin, Admin, Operator, atau Juri yang terdaftar di server.</p>
+          <p class="text-xs text-muted-foreground">Gunakan akun Superadmin, Operator, atau Juri yang terdaftar di server.</p>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <button
@@ -181,13 +164,6 @@
             class="rounded bg-accent px-2 py-1 text-[11px] font-semibold text-emerald-400 hover:bg-accent/80 cursor-pointer"
           >
             Auto: Operator
-          </button>
-          <button
-            type="button"
-            onclick={() => handleAutoFill("admin")}
-            class="rounded bg-accent px-2 py-1 text-[11px] font-semibold text-sky-400 hover:bg-accent/80 cursor-pointer"
-          >
-            Auto: Admin
           </button>
           <button
             type="button"
@@ -216,7 +192,7 @@
               autocomplete="username"
               type="email"
               bind:value={email}
-              placeholder="admin@mock.kicau.test"
+              placeholder="operator.a@mock.kicau.test"
               class="border-border bg-muted pl-9 text-xs text-foreground"
             />
             <Mail class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />

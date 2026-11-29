@@ -4,7 +4,6 @@
     Cctv,
     Settings,
     HardDrive,
-    CloudDownload,
     RefreshCw,
     LogOut,
     LayoutDashboard,
@@ -16,7 +15,6 @@
   import SettingsPage from "$lib/domains/engine/components/settings-page.svelte";
   import ArenaSettings from "$lib/domains/engine/components/arena-settings.svelte";
   import Recordings from "$lib/domains/recordings/components/recordings-page.svelte";
-  import SessionBar from "$lib/domains/sessions/components/session-bar.svelte";
   import LoginPage from "$lib/domains/auth/components/login-page.svelte";
   import OperatorDashboard from "$lib/domains/operator/components/operator-dashboard.svelte";
   import RoundChecklistPage from "$lib/domains/rounds/components/round-checklist-page.svelte";
@@ -24,6 +22,7 @@
   import { api, message } from "$lib/shared/api";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import { auth } from "$lib/domains/auth/handler.svelte";
+  import { profileHasDesktopRole } from "$lib/domains/auth/model";
   import { roundStore } from "$lib/domains/rounds/handler.svelte";
 
   let tab = $state("operator");
@@ -49,18 +48,17 @@
   $effect(() => {
     if (checkingCloudSession || !auth.arenaId) return;
     if (auth.role === "juri") return roundStore.followArena(auth.arenaId);
-    if (auth.role === "operator" || auth.role === "admin") {
+    if (auth.role === "operator") {
       void roundStore.recoverOperatorRound(auth.arenaId).catch(() => {});
     }
   });
 
   const allNav = [
-    { id: "checklist", label: "Checklist & Kontrol Ronde", icon: ClipboardCheck, roles: ["operator", "admin"] },
-    { id: "operator", label: "Livestream (Full Video 24)", icon: LayoutDashboard, roles: ["operator", "admin"] },
-    { id: "cameras", label: "Monitor Juri (Grid 3x2)", icon: Cctv, roles: ["admin"] },
-    { id: "recordings", label: "Rekaman & Arsip", icon: HardDrive, roles: ["operator", "admin"] },
+    { id: "checklist", label: "Checklist & Kontrol Ronde", icon: ClipboardCheck, roles: ["operator"] },
+    { id: "operator", label: "Live Streaming 24 Gantangan", icon: LayoutDashboard, roles: ["operator", "superadmin"] },
+    { id: "recordings", label: "Rekaman & Arsip", icon: HardDrive, roles: ["operator", "superadmin"] },
     { id: "arena-settings", label: "Pengaturan Arena", icon: Settings, roles: ["superadmin"] },
-    { id: "settings", label: "Pengaturan desktop", icon: Settings, roles: ["admin"] },
+    { id: "settings", label: "Pengaturan desktop", icon: Settings, roles: ["superadmin"] },
   ];
 
   let visibleNav = $derived(
@@ -68,8 +66,8 @@
   );
 
   $effect(() => {
-    if (auth.role === "operator" && !visibleNav.some((item) => item.id === tab)) {
-      tab = "checklist";
+    if (visibleNav.length && !visibleNav.some((item) => item.id === tab)) {
+      tab = visibleNav[0].id;
     }
   });
 
@@ -100,8 +98,8 @@
       if (!profile?.id || (auth.userEmail && String(profile.email || "").toLowerCase() !== auth.userEmail.toLowerCase())) {
         throw Error("Identitas akun cloud berubah. Silakan masuk kembali.");
       }
-      if (auth.role === "superadmin" && !profile.roles?.includes("SUPERADMIN")) {
-        throw Error("Akses Superadmin sudah tidak tersedia. Silakan masuk kembali.");
+      if (!auth.role || !profileHasDesktopRole(profile, auth.role)) {
+        throw Error("Akses desktop sudah tidak tersedia. Silakan masuk kembali.");
       }
       auth.setUserId(String(profile.id));
     } catch (error) {
@@ -115,7 +113,7 @@
 
   async function navigate(id: string) {
     if (!visibleNav.some((item) => item.id === id)) return;
-    if ((tab === "cameras" || tab === "operator") && id !== tab) {
+    if (tab === "operator" && id !== tab) {
       await api.hidePlayers();
     }
     tab = id;
@@ -177,11 +175,10 @@
     </main>
   </div>
 {:else}
-  <!-- Operator / Admin Workspace -->
   <div class="flex h-screen overflow-hidden bg-background">
     {#if sidebarOpen}
       <aside class="flex w-56 shrink-0 flex-col border-r border-border bg-card relative z-20">
-        {@render workspaceBrand(auth.role === "superadmin" ? "Superadmin" : auth.role === "admin" ? "Admin Workspace" : "Operator Workspace", toggleSidebar)}
+        {@render workspaceBrand(auth.role === "superadmin" ? "Superadmin" : "Operator Workspace", toggleSidebar)}
 
         <div class="px-5 pb-2 text-[9px] tracking-[.2em] text-muted-foreground">
           MENU OPERASIONAL
@@ -250,13 +247,9 @@
         </button>
       {/if}
 
-      {#if !["checklist", "operator", "cameras", "recordings", "arena-settings"].includes(tab)}
-        <SessionBar />
-      {/if}
-
       <main
         data-viewport
-        class="relative min-h-0 flex-1 flex flex-col {['checklist', 'cameras', 'operator'].includes(tab) ? 'overflow-hidden p-0' : 'overflow-y-auto p-6'}"
+        class="relative min-h-0 flex-1 flex flex-col {['checklist', 'operator'].includes(tab) ? 'overflow-hidden p-0' : 'overflow-y-auto p-6'}"
       >
         {#if engine.error}
           <div class="error m-3 mb-1 shrink-0 flex items-center justify-between" role="alert">
@@ -281,7 +274,7 @@
           </div>
         {/if}
 
-        {#if tab === "checklist"}
+        {#if tab === "checklist" && auth.role === "operator"}
           <div class="flex-1 min-h-0 w-full overflow-hidden">
             <RoundChecklistPage />
           </div>
@@ -289,20 +282,12 @@
           <div class="flex-1 min-h-0 w-full overflow-hidden">
             <OperatorDashboard />
           </div>
-        {:else if tab === "cameras" && auth.role === "admin"}
-          <div class="flex-1 min-h-0 w-full overflow-hidden">
-            <ZoneGrid3x2 />
-          </div>
         {:else if tab === "recordings"}
           <Recordings />
-        {:else if tab === "archive"}
-          <Recordings cloud />
         {:else if tab === "arena-settings" && auth.role === "superadmin"}
           <ArenaSettings />
-        {:else if tab === "settings"}
+        {:else if tab === "settings" && auth.role === "superadmin"}
           <SettingsPage />
-        {:else}
-          <OperatorDashboard />
         {/if}
       </main>
     </div>

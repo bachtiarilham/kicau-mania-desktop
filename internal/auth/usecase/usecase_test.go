@@ -45,7 +45,12 @@ func TestAuthUsecase_Login(t *testing.T) {
 		loginRes: map[string]any{"roles": []any{"ADMIN"}},
 	}
 	ucAdmin := authUC.New(mockAdmin)
-	profile, err := ucAdmin.Login(ctx, "admin@example.com", "pass")
+	if profile, err := ucAdmin.Login(ctx, "admin@example.com", "pass"); err == nil || profile != nil || !mockAdmin.loggedOut {
+		t.Fatal("expected desktop to reject the Admin role and close the session")
+	}
+
+	ucSuperadmin := authUC.New(&mockCloud{loginRes: map[string]any{"roles": []any{"SUPERADMIN"}}})
+	profile, err := ucSuperadmin.Login(ctx, "superadmin@example.com", "pass")
 	if err != nil {
 		t.Fatalf("expected success, got error: %v", err)
 	}
@@ -65,10 +70,10 @@ func TestAuthUsecase_Login(t *testing.T) {
 		t.Fatal("expected judge profile, got nil")
 	}
 
-	if _, err := ucAdmin.Cloud(ctx, "/dangerous/endpoint"); err == nil {
+	if _, err := ucSuperadmin.Cloud(ctx, "/dangerous/endpoint"); err == nil {
 		t.Fatal("expected forbidden path error")
 	}
-	if _, err := ucAdmin.Cloud(ctx, "/auth/me"); err != nil {
+	if _, err := ucSuperadmin.Cloud(ctx, "/auth/me"); err != nil {
 		t.Fatalf("expected allowed /auth/me, got error: %v", err)
 	}
 }

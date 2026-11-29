@@ -10,8 +10,8 @@ Peta ini dirancang untuk developer, QA tester, dan AI Agent (khususnya *Browser 
 | Role | Tab Utama yang Dapat Diakses | Deskripsi Peran |
 | :--- | :--- | :--- |
 | **`juri`** | Monitor Juri (`cameras`) | Layar khusus dewan juri dengan grid kamera 3x2, penugasan zona A-D otomatis, dan timer shift. |
-| **`operator`** | Checklist & Kontrol Ronde (`checklist`), Livestream (`operator`), Rekaman & Arsip (`recordings`), Pengaturan Arena (`arena-settings`) | Operator teknis arena yang memverifikasi checklist gantangan–burung–WhatsApp, mengontrol start/stop ronde, memantau rotasi juri, serta melihat livestream full video. |
-| **`admin`** | Seluruh Tab + Pengaturan Desktop (`settings`) | Akses penuh termasuk konfigurasi NVR, kalibrasi audio, dan endpoint cloud. |
+| **`operator`** | Checklist & Kontrol Ronde (`checklist`), Live Streaming 24 Gantangan (`operator`), Rekaman & Arsip (`recordings`) | Operator teknis yang mengontrol ronde, memverifikasi checklist, dan membuka rekaman lokal. |
+| **`superadmin`** | Live Streaming 24 Gantangan (`operator`), Rekaman & Arsip (`recordings`), Pengaturan Arena (`arena-settings`), Pengaturan desktop (`settings`) | Memantau kamera, mengakses rekaman lokal dan arsip cloud, serta mengatur arena dan koneksi desktop. |
 
 ---
 

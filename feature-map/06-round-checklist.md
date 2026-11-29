@@ -13,7 +13,7 @@ Jadwal ronde 10 menit dan sinkronisasi waktu Operator–Juri yang ditargetkan di
 - **Fungsi:** Memilih sesi lomba dari Cloud, memulai (*Start*) hitung mundur ronde (4 rotasi awal juri), menghentikan (*Stop*) ronde, dan membuka dialog penyimpanan rekaman (*Quick Save Modal*) serta *Time-Up Dialog*.
 
 ### 2. Cara User Mengakses Fitur
-- Masuk ke tab navigasi **`Checklist & Kontrol Ronde`** (`tab === "checklist"`, tersedia untuk role `operator` dan `admin`).
+- Operator membuka **Checklist & Kontrol Ronde** dari menu samping.
 - Terletak pada panel header atas (`OperatorHeader`).
 
 ---

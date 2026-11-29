@@ -1,6 +1,18 @@
 package auth
 
-import "context"
+import (
+	"context"
+	"strings"
+)
+
+func IsDesktopRole(role string) bool {
+	switch strings.ToUpper(role) {
+	case "SUPERADMIN", "OPERATOR", "JURI", "JUDGE":
+		return true
+	default:
+		return false
+	}
+}
 
 type CloudGateway interface {
 	Login(ctx context.Context, email, password string) (map[string]any, error)

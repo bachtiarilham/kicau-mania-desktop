@@ -20,13 +20,7 @@
     Check
   } from "@lucide/svelte";
 
-  let { cloud = false }: { cloud?: boolean } = $props();
-
   let activeTab = $state<"local" | "cloud">("local");
-
-  $effect(() => {
-    activeTab = cloud ? "cloud" : "local";
-  });
   let isCloud = $derived(activeTab === "cloud");
 
   let rows = $state<Row[]>([]),
@@ -117,7 +111,7 @@
   }
 
   async function load() {
-    if (busy) return;
+    if (busy || (isCloud && !arena)) return;
     busy = true;
     error = "";
     try {
@@ -128,7 +122,7 @@
         channel_id: channel,
       });
       if (isCloud) {
-        q.set("arena_id", arena || engine.pairing.arena_id || "");
+        q.set("arena_id", arena);
         q.set("round_id", round);
       }
       const page = isCloud
@@ -166,7 +160,9 @@
   }
 
   async function switchTab(tab: "local" | "cloud") {
+    if (busy || activeTab === tab) return;
     activeTab = tab;
+    playing = "";
     cursor = "";
     history = [];
     rows = [];
@@ -190,17 +186,7 @@
 
   onMount(() => {
     arena = engine.pairing.arena_id || "";
-    if (isCloud) {
-      void all("/arenas")
-        .then(async (v) => {
-          arenas = v;
-          if (!arena) arena = v[0]?.id || "";
-          await arenaChanged();
-        })
-        .catch((e) => (error = message(e)));
-    } else {
-      void load();
-    }
+    void load();
     const timer = setInterval(() => {
       if (playing) void refreshProgress();
       else void load();
@@ -266,12 +252,13 @@
     class:hover:bg-accent={activeTab !== "local"}
     class:hover:text-foreground={activeTab !== "local"}
     onclick={() => switchTab("local")}
+    disabled={busy}
   >
     <HardDrive class="h-4 w-4" />
     <span>Rekaman Lokal</span>
   </button>
 
-  {#if auth.role === "admin"}
+  {#if auth.role === "superadmin"}
     <button
       type="button"
       class="flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors"
@@ -281,6 +268,7 @@
       class:hover:bg-accent={activeTab !== "cloud"}
       class:hover:text-foreground={activeTab !== "cloud"}
       onclick={() => switchTab("cloud")}
+      disabled={busy}
     >
       <CloudDownload class="h-4 w-4" />
       <span>Arsip Cloud</span>

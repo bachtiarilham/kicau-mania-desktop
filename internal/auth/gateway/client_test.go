@@ -46,10 +46,10 @@ func TestLoginDoesNotPersistTokensRejectedByProfile(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/auth/login":
-			_, _ = w.Write([]byte(`{"success":true,"data":{"pre_auth_token":"challenge","accessible_scopes":[{"scope_id":"arena:one:PESERTA","role":"PESERTA","arena_id":"one"},{"scope_id":"global:ADMIN","role":"ADMIN"}]}}`))
+			_, _ = w.Write([]byte(`{"success":true,"data":{"pre_auth_token":"challenge","accessible_scopes":[{"scope_id":"arena:one:PESERTA","role":"PESERTA","arena_id":"one"},{"scope_id":"global:ADMIN","role":"ADMIN"},{"scope_id":"global:SUPERADMIN","role":"SUPERADMIN","scope_type":"GLOBAL"}]}}`))
 		case "/api/v1/auth/select-scope":
 			var input map[string]string
-			if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input["scope_id"] != "global:ADMIN" {
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input["scope_id"] != "global:SUPERADMIN" {
 				t.Errorf("login did not select a desktop scope: %v", err)
 			}
 			_, _ = w.Write([]byte(`{"success":true,"data":{"access_token":"candidate","refresh_token":"refresh","expires_in":900}}`))

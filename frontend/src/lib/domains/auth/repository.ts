@@ -1,4 +1,4 @@
-import { AUTH_STORAGE_KEY, emptyAuthSession, type AuthSession } from "./model";
+import { AUTH_STORAGE_KEY, emptyAuthSession, isDesktopRole, type AuthSession } from "./model";
 
 export interface AuthRepository {
   load(): AuthSession;
@@ -13,7 +13,7 @@ export class LocalAuthRepository implements AuthRepository {
       const raw = localStorage.getItem(AUTH_STORAGE_KEY);
       if (!raw) return emptyAuthSession();
       const parsed = JSON.parse(raw);
-      if (parsed.isLoggedIn && parsed.role) {
+      if (parsed.isLoggedIn && isDesktopRole(parsed.role)) {
         return {
           isLoggedIn: true,
           role: parsed.role,

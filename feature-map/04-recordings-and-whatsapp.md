@@ -1,6 +1,6 @@
 # Feature Map - Rekaman & Arsip
 
-Dokumen ini mencatat alur bisnis target untuk rekaman lomba. Di desktop, operator dan admin membuka **Rekaman & Arsip** untuk melihat, memutar, dan memantau status upload rekaman lokal.
+Operator dan Superadmin membuka **Rekaman & Arsip** untuk melihat, memutar, dan memantau status upload rekaman lokal. Superadmin juga dapat membuka **Arsip Cloud** dan mengunduh rekaman.
 
 ## Alur setelah ronde
 

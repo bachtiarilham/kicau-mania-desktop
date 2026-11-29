@@ -4,14 +4,12 @@ import type { AuthRepository } from "./repository";
 const defaultEmailByRole: Record<UserRole, string> = {
   juri: "juri@kicaumania.com",
   operator: "operator@kicaumania.com",
-  admin: "admin@kicaumania.com",
   superadmin: "admin@kicaumania.com",
 };
 
 const defaultNameByRole: Record<UserRole, string> = {
   juri: "Dewan Juri Arena",
   operator: "Operator Arena",
-  admin: "Administrator",
   superadmin: "Superadmin",
 };
 

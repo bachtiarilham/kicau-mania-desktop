@@ -24,13 +24,9 @@ func (u *usecase) Login(ctx context.Context, email, password string) (map[string
 		return nil, err
 	}
 	allowed := false
-	isRoleAllowed := func(role string) bool {
-		r := strings.ToUpper(role)
-		return r == "SUPERADMIN" || r == "ADMIN" || r == "OPERATOR" || r == "JUDGE" || r == "JURI"
-	}
 	if scope, ok := profile["active_scope"].(map[string]any); ok {
 		role, _ := scope["role"].(string)
-		if !isRoleAllowed(role) {
+		if !auth.IsDesktopRole(role) {
 			_ = u.cloud.Logout(ctx)
 			return nil, errors.New("Scope cloud aktif tidak diizinkan untuk desktop")
 		}
@@ -38,7 +34,7 @@ func (u *usecase) Login(ctx context.Context, email, password string) (map[string
 	}
 	if roles, ok := profile["roles"].([]any); ok {
 		for _, role := range roles {
-			if rStr, ok := role.(string); ok && isRoleAllowed(rStr) {
+			if rStr, ok := role.(string); ok && auth.IsDesktopRole(rStr) {
 				allowed = true
 				break
 			}
@@ -48,7 +44,7 @@ func (u *usecase) Login(ctx context.Context, email, password string) (map[string
 		if roles, ok := profile["arena_roles"].([]any); ok {
 			for _, entry := range roles {
 				if roleMap, ok := entry.(map[string]any); ok {
-					if rStr, ok := roleMap["role"].(string); ok && isRoleAllowed(rStr) {
+					if rStr, ok := roleMap["role"].(string); ok && auth.IsDesktopRole(rStr) && !strings.EqualFold(rStr, "SUPERADMIN") {
 						allowed = true
 						break
 					}
@@ -58,7 +54,7 @@ func (u *usecase) Login(ctx context.Context, email, password string) (map[string
 	}
 	if !allowed {
 		_ = u.cloud.Logout(ctx)
-		return nil, errors.New("Akses cloud desktop memerlukan akun SUPERADMIN, ADMIN, OPERATOR, atau JURI/JUDGE")
+		return nil, errors.New("Akses cloud desktop memerlukan akun Superadmin, Operator, atau Juri")
 	}
 	return profile, nil
 }
