@@ -7,6 +7,7 @@
   import { arenaCameraID, gantanganCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
 
   type Camera = { id: string; ip: string; source: string };
+  type Network = { ip: string; name: string };
   type PublicStream = {
     channel_id: string;
     host: string;
@@ -28,6 +29,8 @@
 
   const endpoint = "/api/v1/setup/arena";
   let settings = $state<Settings | null>(null);
+  let networks = $state<Network[]>([]);
+  let savedServerIP = $state("");
   let cameras = $state<Camera[]>([]);
   let tests = $state<Record<string, { pending?: boolean; ok?: boolean; text: string }>>({});
   let loading = $state(false);
@@ -39,6 +42,10 @@
   let pairingError = $state("");
   let loadingArenas = $state(false);
   let pairing = $state(false);
+  const validServerIP = $derived(networks.some(({ ip }) => ip === settings?.server_ip));
+  const savedServerIPUnavailable = $derived(
+    savedServerIP !== "" && !networks.some(({ ip }) => ip === savedServerIP),
+  );
 
   async function loadArenas() {
     loadingArenas = true;
@@ -75,8 +82,11 @@
     error = "";
     if (clearNotice) notice = "";
     try {
-      await api.bootstrap();
+      const bootstrap = await api.bootstrap();
       const next = await api.engine<Settings>("GET", endpoint);
+      networks = Array.isArray(bootstrap.networks) ? bootstrap.networks : [];
+      savedServerIP = next.server_ip;
+      if (!networks.some(({ ip }) => ip === savedServerIP)) next.server_ip = "";
       next.judge_ips = Array.from({ length: 4 }, (_, index) => next.judge_ips[index] ?? "");
       const gantangan = gantanganChannels(next.channels);
       cameras = gantangan.map((camera, index) => camera ?? blank(gantanganCameraID(index + 1)));
@@ -113,7 +123,7 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!settings || saving) return;
+    if (!settings || saving || loading || !validServerIP) return;
     saving = true;
     error = "";
     notice = "";
@@ -228,20 +238,25 @@
         <section class="panel space-y-3">
           <h2 class="text-sm font-bold">Jaringan arena</h2>
           <label class="field">
-            IP Operator / Server
-            <select bind:value={settings.server_ip} required class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm">
-              <option value="">Pilih alamat LAN</option>
-              {#if settings.server_ip && !engine.networks.some((network) => network.ip === settings?.server_ip)}
-                <option value={settings.server_ip}>{settings.server_ip}</option>
-              {/if}
-              {#each engine.networks as network (network.ip)}
+            IP PC Operator / Server
+            <select bind:value={settings.server_ip} required disabled={!networks.length} class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm">
+              <option value="">{networks.length ? "Pilih IP PC operator" : "Tidak ada IP LAN aktif"}</option>
+              {#each networks as network (network.ip)}
                 <option value={network.ip}>{network.ip} · {network.name}</option>
               {/each}
             </select>
+            {#if savedServerIPUnavailable}
+              <span class="text-xs text-muted-foreground">
+                IP tersimpan {savedServerIP} sudah tidak tersedia di PC operator. Pilih IP adapter yang aktif.
+              </span>
+            {/if}
+            {#if !networks.length}
+              <span class="text-xs text-muted-foreground">Sambungkan PC operator ke LAN, lalu pilih Muat ulang.</span>
+            {/if}
           </label>
           <div class="space-y-1">
             <span class="text-xs font-semibold">IP Router / Gateway</span>
-            <p class="text-sm font-mono text-muted-foreground">{settings.gateway || "Tidak terdeteksi"}</p>
+            <p class="text-sm font-mono text-muted-foreground">{validServerIP && settings.server_ip === savedServerIP ? settings.gateway || "Tidak terdeteksi" : "Tersedia setelah IP operator disimpan"}</p>
             <p class="text-xs text-muted-foreground">Diambil dari pengaturan jaringan Windows untuk IP server yang tersimpan.</p>
           </div>
           <label class="field">
@@ -377,7 +392,7 @@
         {/if}
       </fieldset>
       <div class="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving || loading}>{saving ? "Menyimpan…" : "Simpan pengaturan arena"}</Button>
+        <Button type="submit" disabled={saving || loading || !validServerIP}>{saving ? "Menyimpan…" : "Simpan pengaturan arena"}</Button>
         <Button type="button" variant="outline" disabled={loading || saving} onclick={() => load()}>Muat ulang</Button>
       </div>
     </form>
