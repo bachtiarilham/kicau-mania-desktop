@@ -116,7 +116,7 @@ func (u *usecase) Pair(ctx context.Context, arena string) (any, error) {
 		Arena string `json:"arena_id"`
 		Token string `json:"token"`
 	}
-	if err := u.cloud.Call(ctx, "POST", "/media/engines/"+id, map[string]any{"arena_id": arena}, &paired); err != nil {
+	if err := u.cloud.Call(ctx, "POST", "/media/engine-pairings/"+id, map[string]any{"arena_id": arena}, &paired); err != nil {
 		return nil, err
 	}
 	cfg := u.config.GetConfig()
@@ -127,7 +127,7 @@ func (u *usecase) Pair(ctx context.Context, arena string) (any, error) {
 		"token":     paired.Token,
 	}, nil)
 	if err != nil {
-		_ = u.cloud.Call(ctx, "DELETE", "/media/engines/"+id, nil, nil)
+		_ = u.cloud.Call(ctx, "DELETE", "/media/engine-pairings/"+id, nil, nil)
 		return nil, err
 	}
 	return map[string]any{"engine_id": paired.ID, "arena_id": paired.Arena}, nil
@@ -135,7 +135,7 @@ func (u *usecase) Pair(ctx context.Context, arena string) (any, error) {
 
 func (u *usecase) BindSession(ctx context.Context, in map[string]any) (any, error) {
 	var out map[string]any
-	if err := u.cloud.Call(ctx, "POST", "/media/ingestions", in, &out); err != nil {
+	if err := u.cloud.Call(ctx, "POST", "/media/recording-ingestions", in, &out); err != nil {
 		return nil, err
 	}
 	out["session_id"] = in["session_id"]

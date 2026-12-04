@@ -97,5 +97,5 @@ func (u *usecase) RoundAction(ctx context.Context, arenaID, roundID, action, exp
 }
 
 func (u *usecase) Revoke(ctx context.Context, engineID string) error {
-	return u.cloud.Call(ctx, "DELETE", "/media/engines/"+engineID, nil, nil)
+	return u.cloud.Call(ctx, "DELETE", "/media/engine-pairings/"+engineID, nil, nil)
 }
