@@ -4,6 +4,7 @@ import { message } from "$lib/shared/api";
 import { gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
 import {
   ROUND_DURATION_SECONDS,
+  ROUND_FINAL_SECONDS,
   ROUND_REGULAR_END,
   ROUND_REGULAR_SECONDS,
   roundMilestones,
@@ -63,13 +64,28 @@ class RoundStore {
   rotationRemainingSeconds = $derived(this.interval.end - this.elapsedSeconds);
   timeUpDialog = $derived(this.state === "RUNNING" && this.elapsedSeconds === ROUND_DURATION_SECONDS);
   closed = $derived(this.state === "FINISHED" || ["JUDGING", "CLOSED", "CANCELLED"].includes(this.cloudStatus));
-  nextZoneElapsed = $derived(this.interval.end === ROUND_REGULAR_END ? ROUND_REGULAR_END + 30 : this.interval.end);
+  nextZoneElapsed = $derived(this.interval.end === ROUND_REGULAR_END ? ROUND_REGULAR_END + ROUND_FINAL_SECONDS : this.interval.end);
   zoneRemainingSeconds = $derived(this.nextZoneElapsed - this.elapsedSeconds);
   private timer: ReturnType<typeof setInterval> | undefined;
   private anchor = 0;
   runId = $state("");
   judgeRoundActive = $derived(this.state === "RUNNING" && this.roundRemainingSeconds > 0);
   judgeHasRoundAssignment = $derived(this.roundId !== "" && this.judgeIndex !== null);
+  judgeZone = $derived.by(() => {
+    const judgeIndex = this.judgeIndex;
+    return this.judgeRoundActive && this.judgeHasRoundAssignment && judgeIndex !== null
+      ? getJudgeAssignedZone(judgeIndex, this.elapsedSeconds)
+      : null;
+  });
+  nextJudgeZone = $derived.by(() => {
+    const judgeIndex = this.judgeIndex;
+    return this.judgeZone && judgeIndex !== null && this.nextZoneElapsed < this.totalDurationSeconds
+      ? getJudgeAssignedZone(judgeIndex, this.nextZoneElapsed)
+      : null;
+  });
+  judgeZoneWarning = $derived(this.nextJudgeZone && this.zoneRemainingSeconds >= 1 && this.zoneRemainingSeconds <= 10
+    ? { zone: this.nextJudgeZone, seconds: this.zoneRemainingSeconds }
+    : null);
 
   constructor() {
     const saved = this.repo.loadStorage();

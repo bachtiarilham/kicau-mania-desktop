@@ -11,18 +11,17 @@
     account?: Snippet<[boolean]>;
   } = $props();
 
+  const isJudge = $derived(auth.role === "juri");
   const judgeIndex = $derived(roundStore.judgeIndex);
   const schedule = $derived(judgeIndex === null ? [] : getJudgeRotationSchedule(judgeIndex));
-  const assignedZone = $derived(judgeIndex === null ? null : getJudgeAssignedZone(judgeIndex, roundStore.elapsedSeconds));
-  const nextZone = $derived(judgeIndex === null || roundStore.nextZoneElapsed >= roundStore.totalDurationSeconds
-    ? null
-    : getJudgeAssignedZone(judgeIndex, roundStore.nextZoneElapsed));
+  const assignedZone = $derived(isJudge ? roundStore.judgeZone
+    : judgeIndex === null ? null : getJudgeAssignedZone(judgeIndex, roundStore.elapsedSeconds));
+  const nextZone = $derived(roundStore.nextJudgeZone);
   const judgeName = $derived((judgeIndex === null ? "" : roundStore.jurors[judgeIndex]) || auth.userName || "—");
 
-  const isJudge = $derived(auth.role === "juri");
   const showJudgeTimer = $derived(isJudge && roundStore.judgeHasRoundAssignment);
   const remaining = $derived(
-    `${String(Math.floor(roundStore.roundRemainingSeconds / 60)).padStart(2, "0")}:${String(roundStore.roundRemainingSeconds % 60).padStart(2, "0")}`,
+    `${String(Math.floor(roundStore.zoneRemainingSeconds / 60)).padStart(2, "0")}:${String(roundStore.zoneRemainingSeconds % 60).padStart(2, "0")}`,
   );
 
   function scheduledTime(value: string) {
@@ -37,7 +36,7 @@
       <PanelLeftOpen size={16} />
     </button>
     {#if showJudgeTimer && roundStore.state !== "IDLE"}
-      <span class="mx-auto mb-2 font-mono text-xs font-bold text-red-500" role="timer" title="Sisa ronde">{remaining}</span>
+      <span class="mx-auto mb-2 font-mono text-xs font-bold text-red-500" role="timer" aria-label="Sisa zona" title="Sisa zona">{remaining}</span>
     {/if}
     {#if assignedZone && (!isJudge || roundStore.judgeRoundActive)}
       <span class="mx-auto rounded-md bg-accent px-2 py-1 text-xs font-semibold text-primary" title={`Zona ${assignedZone}`}>{assignedZone}</span>
@@ -57,9 +56,9 @@
 
     <div class="min-h-0 flex-1 space-y-5 overflow-y-auto">
       {#if showJudgeTimer}
-        <section aria-label="Sisa ronde" class="mx-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-3 text-center">
-          <h2 class="text-xs font-semibold text-muted-foreground">Sisa ronde</h2>
-          <p class="font-mono text-5xl font-black tracking-tight tabular-nums text-red-500 {roundStore.judgeRoundActive ? 'round-clock motion-reduce:animate-none' : ''}" role="timer">
+        <section aria-label="Sisa zona" class="mx-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-3 text-center">
+          <h2 class="text-xs font-semibold text-muted-foreground">Sisa zona</h2>
+          <p class="font-mono text-5xl font-black tracking-tight tabular-nums text-red-500 {roundStore.judgeRoundActive ? 'round-clock motion-reduce:animate-none' : ''}" role="timer" aria-label="Sisa zona">
             {roundStore.state === "IDLE" ? "—:—" : remaining}
           </p>
         </section>

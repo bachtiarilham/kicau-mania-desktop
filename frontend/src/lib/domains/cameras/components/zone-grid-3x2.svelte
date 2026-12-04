@@ -20,7 +20,7 @@
   import RoundProgress from "$lib/domains/rounds/components/round-progress.svelte";
   import { api } from "$lib/shared/api";
   import { engine } from "$lib/domains/engine/handler.svelte";
-  import { roundStore, getJudgeAssignedZone } from "$lib/domains/rounds/handler.svelte";
+  import { roundStore } from "$lib/domains/rounds/handler.svelte";
   import { auth } from "$lib/domains/auth/handler.svelte";
   import { cameraSlots } from "./camera-slots";
 
@@ -44,10 +44,8 @@
   let audibleId = $state<string | null>(null);
   let zoomed = $state<Record<string, number>>({});
   let hudCollapsed = $state(false);
-  const judgeIndex = $derived(roundStore.judgeIndex);
-  const selectedZone = $derived(auth.role === "juri"
-    ? judgeIndex === null || !roundStore.judgeRoundActive ? null : getJudgeAssignedZone(judgeIndex, roundStore.elapsedSeconds)
-    : previewZone);
+  const selectedZone = $derived(auth.role === "juri" ? roundStore.judgeZone : previewZone);
+  const zoneWarning = $derived(roundStore.judgeZoneWarning);
 
   let notice = $state("");
   let announcedRun = "";
@@ -210,6 +208,11 @@
         {#if notice}
           <div role="status" class="mx-auto shrink-0 rounded-xl border border-primary/40 bg-card px-8 py-2 text-center text-xl font-bold text-primary shadow-lg">
             {notice}
+          </div>
+        {/if}
+        {#if zoneWarning}
+          <div role="status" class="shrink-0 rounded-lg border border-amber-400 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+            Bersiap pindah ke Zona {zoneWarning.zone}<span aria-hidden="true" class="tabular-nums"> · {zoneWarning.seconds} detik lagi</span>
           </div>
         {/if}
       {/if}

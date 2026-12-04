@@ -19,26 +19,11 @@
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-2">
     <div class="flex items-center gap-2 text-sm">
       <span class="font-semibold text-foreground">{phase}</span>
-      {#if roundStore.state === "RUNNING" && roundStore.roundRemainingSeconds > 0}
-        <span class="rounded-md bg-muted px-2 py-0.5 font-mono tabular-nums text-muted-foreground" title="Sisa waktu zona">
-          Zona {clock(roundStore.zoneRemainingSeconds)}
-        </span>
-      {/if}
     </div>
   </div>
 
   <div class="relative">
-    <div class="absolute inset-x-[8.333333%] top-2 h-0.5 -translate-y-1/2 rounded-full bg-border">
-      <div
-        role="progressbar"
-        aria-label="Waktu ronde yang berjalan"
-        aria-valuemin={0}
-        aria-valuemax={roundStore.totalDurationSeconds}
-        aria-valuenow={progress.elapsedSeconds}
-        class="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-        style:width={`${progress.percent}%`}
-      ></div>
-    </div>
+    <div aria-hidden="true" class="absolute inset-x-[8.333333%] top-2 h-0.5 -translate-y-1/2 rounded-full bg-border"></div>
 
     <ol aria-label="Tahap ronde" class="relative grid grid-cols-6">
       {#each roundMilestones as milestone, index (milestone)}

@@ -114,6 +114,58 @@ describe("official round timetable", () => {
     }
   });
 
+  it("warns judges before an actual zone change using the synced round clock", async () => {
+    auth.login("juri", "judge@example.test", "Juri 1", "1", round.arenaId);
+    const snapshot = { ...round, state: "RUNNING", runId: "zone-warning", elapsedMs: 109_000 };
+    const call = vi.spyOn(api, "engine").mockResolvedValue(snapshot);
+    const stopFollowing = roundStore.followArena(round.arenaId);
+    const sync = async (second: number) => {
+      call.mockResolvedValue({ ...snapshot, elapsedMs: second * 1000 });
+      await vi.advanceTimersByTimeAsync(1000);
+    };
+
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(roundStore.judgeZone).toBe("A");
+      expect(roundStore.zoneRemainingSeconds).toBe(11);
+      expect(roundStore.judgeZoneWarning).toBeNull();
+
+      await sync(110);
+      expect(roundStore.judgeZoneWarning).toEqual({ zone: "B", seconds: 10 });
+      await sync(119);
+      expect(roundStore.judgeZoneWarning).toEqual({ zone: "B", seconds: 1 });
+      await sync(120);
+      expect(roundStore.judgeZone).toBe("B");
+      expect(roundStore.zoneRemainingSeconds).toBe(120);
+      expect(roundStore.judgeZoneWarning).toBeNull();
+
+      await sync(479);
+      expect(roundStore.judgeZone).toBe("D");
+      expect(roundStore.zoneRemainingSeconds).toBe(31);
+      await sync(480);
+      expect(roundStore.judgeZone).toBe("D");
+      expect(roundStore.zoneRemainingSeconds).toBe(30);
+      expect(roundStore.judgeZoneWarning).toBeNull();
+      await sync(500);
+      expect(roundStore.judgeZoneWarning).toEqual({ zone: "A", seconds: 10 });
+      await sync(510);
+      expect(roundStore.judgeZone).toBe("A");
+      expect(roundStore.zoneRemainingSeconds).toBe(30);
+      expect(roundStore.judgeZoneWarning).toBeNull();
+
+      await sync(590);
+      expect(roundStore.judgeZone).toBe("C");
+      expect(roundStore.zoneRemainingSeconds).toBe(10);
+      expect(roundStore.judgeZoneWarning).toBeNull();
+      await sync(600);
+      expect(roundStore.judgeZone).toBeNull();
+      expect(roundStore.zoneRemainingSeconds).toBe(0);
+      expect(roundStore.judgeZoneWarning).toBeNull();
+    } finally {
+      stopFollowing();
+    }
+  });
+
   it("only enables the judge timer for an assignment in the current round", async () => {
     auth.login("juri", "judge@example.test", "Juri 2", "99", round.arenaId);
     const call = vi.spyOn(api, "engine").mockResolvedValue({
