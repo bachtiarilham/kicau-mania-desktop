@@ -13,6 +13,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"kicau.desktop/cctv/internal/config/model"
 )
 
 type library struct {
@@ -114,7 +116,7 @@ type Progress struct {
 }
 
 func Start(binary, source string, hwnd uintptr, headers string, event func(Progress)) (*Worker, error) {
-	return StartWithCache(binary, source, hwnd, headers, 50, event)
+	return StartWithCache(binary, source, hwnd, headers, model.DefaultLiveCacheMS, event)
 }
 
 // Cache applies only to live RTSP. Recorded-file playback keeps VLC defaults.
@@ -122,9 +124,6 @@ func Start(binary, source string, hwnd uintptr, headers string, event func(Progr
 func StartWithCache(binary, source string, hwnd uintptr, headers string, cacheMS int, event func(Progress)) (*Worker, error) {
 	if cacheMS < 0 || cacheMS > 3000 {
 		return nil, errors.New("Buffer live harus antara 0 dan 3000 ms")
-	}
-	if cacheMS < 300 {
-		cacheMS = 300
 	}
 	l, e := load(binary)
 	if e != nil {
@@ -143,12 +142,13 @@ func StartWithCache(binary, source string, hwnd uintptr, headers string, cacheMS
 	}
 	args := []string{"--ignore-config", "--no-video-title-show", "--no-osd", "--no-snapshot-preview", "--quiet"}
 	live := u.Scheme == "rtsp" || u.Scheme == "rtsps"
+	cacheValue := strconv.Itoa(cacheMS)
 	if live {
 		// Use the Windows DXVA2/D3D9 path for the embedded multi-camera grid.
 		// Keep decoding on the GPU without sharing D3D11 surfaces with WebView2.
 		// This only changes local presentation; no media is encoded or converted.
 		args = append(args, "--vout=direct3d9", "--avcodec-hw=any", "--avcodec-threads=2")
-		args = append(args, "--rtsp-tcp", "--network-caching="+strconv.Itoa(cacheMS), "--live-caching="+strconv.Itoa(cacheMS), "--clock-jitter=0", "--drop-late-frames")
+		args = append(args, "--rtsp-tcp", "--network-caching="+cacheValue, "--live-caching="+cacheValue, "--clock-jitter=0", "--drop-late-frames")
 	}
 	storage := make([]*byte, len(args))
 	argv := make([]uintptr, len(args))
@@ -170,10 +170,10 @@ func StartWithCache(binary, source string, hwnd uintptr, headers string, cacheMS
 		return nil, errors.New("Sumber VLC tidak tersedia")
 	}
 	l.text("libvlc_media_add_option", media, ":no-audio-time-stretch")
-	if u.Scheme == "rtsp" || u.Scheme == "rtsps" {
+	if live {
 		l.text("libvlc_media_add_option", media, ":rtsp-tcp")
-		l.text("libvlc_media_add_option", media, ":network-caching="+strconv.Itoa(cacheMS))
-		l.text("libvlc_media_add_option", media, ":live-caching="+strconv.Itoa(cacheMS))
+		l.text("libvlc_media_add_option", media, ":network-caching="+cacheValue)
+		l.text("libvlc_media_add_option", media, ":live-caching="+cacheValue)
 	}
 	player := l.call("libvlc_media_player_new_from_media", media)
 	if player == 0 {

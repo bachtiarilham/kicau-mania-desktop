@@ -35,6 +35,7 @@ export const api = {
   hidePlayers: () => call("HidePlayers"),
   mute: (id: string, muted: boolean) => call("Mute", id, muted),
   playRecording: (id: string, rect: Row) => call("PlayRecording", id, rect),
+  uploadLiveAd: <T>() => call<T | null>("UploadLiveAd"),
   export: (id: string, filename = "") => call<string>("ExportRecording", id, filename),
   selectFolder: () => call<string>("SelectRecordingsFolder"),
   selectOriginalFolder: (current: string) => call<string>("SelectOriginalRecordingsFolder", current),

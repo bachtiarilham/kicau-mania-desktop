@@ -212,7 +212,7 @@
 
   <!-- Sisi Kanan: Single Action Button (Stopwatch Lap Style) -->
   <div class="flex items-center gap-3">
-    <PublicBroadcast disabled={starting} />
+    <PublicBroadcast />
     {#if engine.active}
       <Button
         variant="destructive"

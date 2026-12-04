@@ -74,6 +74,10 @@ func (c *Client) Call(ctx context.Context, method, path string, body, out any) e
 		return errors.New("Local-app tidak dapat dihubungi")
 	}
 	defer res.Body.Close()
+	return decodeResponse(res, out)
+}
+
+func decodeResponse(res *http.Response, out any) error {
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		var env struct {
 			Message string `json:"message"`
@@ -91,7 +95,7 @@ func (c *Client) Call(ctx context.Context, method, path string, body, out any) e
 		Success bool            `json:"success"`
 		Data    json.RawMessage `json:"data"`
 	}
-	if e = json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&env); e != nil || !env.Success {
+	if e := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&env); e != nil || !env.Success {
 		return errors.New("Respons local-app tidak valid")
 	}
 	if out == nil {

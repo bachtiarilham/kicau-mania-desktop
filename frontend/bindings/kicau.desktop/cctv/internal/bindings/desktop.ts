@@ -94,6 +94,10 @@ export function SyncPlayer(id: string, r: model$0.Rect): $CancellablePromise<voi
     return $Call.ByID(2130298418, id, r);
 }
 
+export function UploadLiveAd(): $CancellablePromise<any> {
+    return $Call.ByID(3669538446);
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Map($Create.Any, $Create.Any);
 const $$createType1 = model$0.Config.createFrom;

@@ -10,11 +10,14 @@
     ClipboardCheck,
     PanelLeftClose,
     Menu,
+    Film,
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import ArenaSettings from "$lib/domains/engine/components/arena-settings.svelte";
   import Recordings from "$lib/domains/recordings/components/recordings-page.svelte";
   import LoginPage from "$lib/domains/auth/components/login-page.svelte";
+  import AdsPage from "$lib/domains/livestream/components/ads-page.svelte";
+  import { livestream } from "$lib/domains/livestream/handler.svelte";
   import OperatorDashboard from "$lib/domains/operator/components/operator-dashboard.svelte";
   import RoundChecklistPage from "$lib/domains/rounds/components/round-checklist-page.svelte";
   import ZoneGrid3x2 from "$lib/domains/cameras/components/zone-grid-3x2.svelte";
@@ -55,6 +58,7 @@
   const allNav = [
     { id: "checklist", label: "Checklist & Kontrol Ronde", icon: ClipboardCheck, roles: ["operator"] },
     { id: "operator", label: "Live Streaming 24 Gantangan", icon: LayoutDashboard, roles: ["operator", "superadmin"] },
+    { id: "ads", label: "Kelola Iklan", icon: Film, roles: ["operator"] },
     { id: "recordings", label: "Rekaman & Arsip", icon: HardDrive, roles: ["operator", "superadmin"] },
     { id: "arena-settings", label: "Pengaturan Arena", icon: Settings, roles: ["superadmin"] },
   ];
@@ -79,6 +83,7 @@
       pending = true;
       try {
         await engine.refresh(auth.role === "juri");
+        if (auth.role === "operator") await livestream.refreshStatus();
       } finally {
         pending = false;
       }
@@ -280,6 +285,8 @@
           <div class="flex-1 min-h-0 w-full overflow-hidden">
             <OperatorDashboard />
           </div>
+        {:else if tab === "ads" && auth.role === "operator"}
+          <AdsPage />
         {:else if tab === "recordings"}
           <Recordings />
         {:else if tab === "arena-settings" && auth.role === "superadmin"}

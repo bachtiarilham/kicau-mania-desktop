@@ -106,7 +106,7 @@ func Default() model.Config {
 		RTSPBase:      "rtsp://127.0.0.1:8554",
 		CloudURL:      "https://dev.megaallstararena.com/api/v1",
 		VLC:           filepath.Join(filepath.Dir(exe), "vlc", "libvlc.dll"),
-		LiveCacheMS:   50,
+		LiveCacheMS:   model.DefaultLiveCacheMS,
 		RecordingsDir: videosDir,
 	}
 }

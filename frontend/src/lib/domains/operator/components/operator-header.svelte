@@ -99,7 +99,7 @@
         </button>
       </div>
 
-      <PublicBroadcast disabled={roundStore.busy || roundStore.state === "RUNNING"} />
+      <PublicBroadcast />
 
       <!-- Modern Tactile START & STOP Buttons -->
       <div class="flex items-center gap-2">

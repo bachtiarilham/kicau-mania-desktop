@@ -1,5 +1,7 @@
 package model
 
+const DefaultLiveCacheMS = 300
+
 type Config struct {
 	LocalURL      string `json:"local_url"`
 	RTSPBase      string `json:"rtsp_base"`

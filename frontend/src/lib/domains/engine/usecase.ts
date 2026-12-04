@@ -3,15 +3,6 @@ import { arenaCameraID } from "$lib/domains/cameras/components/camera-slots";
 import type { Relay, Restream } from "./model";
 import type { EngineRepository } from "./repository";
 
-export function buildPublicRestreams(channels: Row[], publicTargets: string[]): Restream[] {
-  return channels.flatMap(({ id }) => {
-    const target = `public-${id}`;
-    return typeof id === "string" && id !== arenaCameraID && publicTargets.includes(target)
-      ? [{ channel_id: id, target }]
-      : [];
-  });
-}
-
 export function resolvePublicRelayStatus(params: {
   active: boolean;
   connected: boolean;

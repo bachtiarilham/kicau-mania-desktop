@@ -11,7 +11,6 @@ describe("engine setup and failure states", () => {
     transport.bootstrap.mockReset();
     engine.connected = false;
     engine.channels = [];
-    engine.publicEnabled = true;
     engine.session = null;
     engine.error = "";
     engine.notice = "";
@@ -76,7 +75,7 @@ describe("engine setup and failure states", () => {
     expect(engine.error).toContain("sesi engine tidak valid");
     expect(engine.active).toBe(false);
   });
-  it("publishes only configured cameras and lets the operator start a local-only session", async () => {
+  it("records configured gantangan without starting pilot relays", async () => {
     transport.bootstrap.mockResolvedValue({ networks: [] });
     transport.engine.mockImplementation(async (method: string, path: string) => {
       if (method === "POST") return { id: "round", state: "STARTING" };
@@ -90,9 +89,8 @@ describe("engine setup and failure states", () => {
     expect(transport.engine).toHaveBeenCalledWith("POST", "/api/v1/media/sessions", {
       id: "round",
       channels: ["g01", "g02"],
-      restreams: [{ channel_id: "g01", target: "public-g01" }],
+      restreams: [],
     });
-    engine.publicEnabled = false;
     await engine.start("local-only");
     expect(transport.engine).toHaveBeenLastCalledWith("POST", "/api/v1/media/sessions", {
       id: "local-only",
@@ -122,7 +120,7 @@ describe("engine setup and failure states", () => {
     expect(engine.running).toBe(true);
     expect(engine.connected).toBe(true);
   });
-  it("uses cloud broadcast instead of pilot targets after pairing", async () => {
+  it("keeps recording independent of livestream after pairing", async () => {
     transport.bootstrap.mockResolvedValue({ networks: [] });
     transport.engine.mockImplementation(async (method: string, path: string) => {
       if (method === "POST") return { id: "round", state: "STARTING" };
@@ -138,7 +136,6 @@ describe("engine setup and failure states", () => {
       id: "round",
       channels: ["g01"],
       restreams: [],
-      public_broadcast: true,
     });
   });
   it("does not overwrite a newly started session with an older polling response", async () => {

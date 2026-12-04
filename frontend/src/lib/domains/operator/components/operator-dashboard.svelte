@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PublicBroadcast from "$lib/domains/sessions/components/public-broadcast.svelte";
   import { Video } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import GantanganGrid24 from "./grid/gantangan-grid-24.svelte";
@@ -42,6 +43,7 @@
 <div class="flex h-full w-full flex-col overflow-hidden bg-background text-foreground select-none">
   <section class="flex h-10 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-4">
     <div class="flex items-center gap-2">
+      <PublicBroadcast />
       <div class="flex items-center gap-1 rounded-lg border border-border bg-muted p-0.5">
         <button
           type="button"

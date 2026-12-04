@@ -3,7 +3,7 @@ import { isActiveSession, readSession } from "$lib/domains/sessions/usecase";
 import { arenaCameraID } from "$lib/domains/cameras/components/camera-slots";
 import type { Relay, Restream } from "./model";
 import { DesktopEngineRepository } from "./repository";
-import { buildPublicRestreams, EngineUseCase, resolvePublicRelayStatus } from "./usecase";
+import { EngineUseCase, resolvePublicRelayStatus } from "./usecase";
 
 class Engine {
   private readonly repo = new DesktopEngineRepository();
@@ -13,9 +13,6 @@ class Engine {
   draftID = $state("");
   session = $state<Row | null>(null);
   channels = $state<Row[]>([]);
-  publicEnabled = $state(false);
-  private publicBroadcastSupported = $state(false);
-  private publicTargets = $state<string[]>([]);
   private publicRelays = $state<Relay[] | null>(null);
   networks = $state<Row[]>([]);
   configuration = $state<Row | null>(null);
@@ -36,20 +33,6 @@ class Engine {
 
   get active() {
     return isActiveSession(this.session);
-  }
-
-  get publicRestreams(): Restream[] {
-    return buildPublicRestreams(this.channels, this.publicTargets);
-  }
-
-  get automaticBroadcast(): boolean {
-    return this.publicBroadcastSupported && this.pairing.paired === true;
-  }
-
-  get publicCameraCount(): number {
-    return this.automaticBroadcast
-      ? this.channels.filter(({ id }) => id !== arenaCameraID).length
-      : this.publicRestreams.length;
   }
 
   get publicRelayStatus(): string | null {
@@ -96,7 +79,6 @@ class Engine {
       const status = await this.usecase.repo.getStatus();
       if (stale()) return;
       if (typeof status.configured !== "boolean") throw Error("Status konfigurasi engine tidak valid");
-      this.publicBroadcastSupported = status.public_broadcast_supported === true;
       this.notice = status.advice || status.capacity_notice || "";
       if (readOnly) {
         const channels = status.configured ? await this.usecase.repo.getChannels() : [];
@@ -113,7 +95,6 @@ class Engine {
         if (stale()) return;
         this.pairing = pairing;
         this.channels = [];
-        this.publicTargets = [];
         this.publicRelays = null;
         this.session = null;
         this.connected = true;
@@ -136,7 +117,6 @@ class Engine {
       if (!Array.isArray(channels)) throw Error("Daftar channel engine tidak valid");
       this.channels = channels;
       this.session = session;
-      this.publicTargets = Array.isArray(status.targets) ? status.targets.filter((target) => typeof target === "string") : [];
       this.publicRelays = Array.isArray(relays) ? relays : null;
       this.pairing = pairing;
       this.connected = true;
@@ -157,8 +137,7 @@ class Engine {
         await this.usecase.repo.startSession({
           id,
           channels: this.channels.filter((c) => c.id !== arenaCameraID).map((c) => c.id),
-          restreams: this.publicEnabled && !this.automaticBroadcast ? this.publicRestreams : [],
-          ...(this.publicEnabled && this.automaticBroadcast ? { public_broadcast: true } : {}),
+          restreams: [],
           ...(competition ? { competition } : {}),
         }),
       );
