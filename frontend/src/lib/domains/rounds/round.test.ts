@@ -193,6 +193,43 @@ describe("official round timetable", () => {
     }
   });
 
+  it("opens the initial zone before the clock and reports only fresh displayed videos", async () => {
+    auth.login("juri", "judge@example.test", "Juri 1", "1", round.arenaId);
+    const preparing = { ...round, state: "PREPARING", runId: "video-run", elapsedMs: 0 };
+    const call = vi.spyOn(api, "engine").mockResolvedValue(preparing);
+    const previous = { channels: engine.channels, connected: engine.connected, playerStatus: engine.playerStatus };
+    engine.connected = true;
+    engine.channels = [{ id: "gantangan01" }, { id: "gantangan02" }, { id: "gantangan07" }];
+    const playing = { state: "PLAYING", displayed: 10, observedAt: performance.now() - 100 };
+    engine.playerStatus = { gantangan01: playing, gantangan02: playing };
+    const stopFollowing = roundStore.followArena(round.arenaId);
+    const readyReport = { runId: "video-run", slot: 0 };
+
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(roundStore.judgeZone).toBe("A");
+      expect(roundStore.zoneRemainingSeconds).toBe(120);
+      expect(roundStore.judgeRoundActive).toBe(false);
+      expect(call).toHaveBeenLastCalledWith("POST", "/api/v1/local/round/ready", { ...readyReport, ready: false });
+
+      const fresh = { ...playing, observedAt: performance.now() };
+      engine.playerStatus = { gantangan01: fresh, gantangan02: { ...fresh, displayed: 0, decoded: 10 } };
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(call).toHaveBeenLastCalledWith("POST", "/api/v1/local/round/ready", { ...readyReport, ready: false });
+
+      engine.playerStatus.gantangan02 = fresh;
+      call.mockResolvedValueOnce(preparing).mockResolvedValueOnce({ ...preparing, state: "RUNNING" });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(call).toHaveBeenLastCalledWith("POST", "/api/v1/local/round/ready", { ...readyReport, ready: true });
+      expect(roundStore.judgeRoundActive).toBe(true);
+      expect(roundStore.judgeZone).toBe("A");
+      expect(roundStore.zoneRemainingSeconds).toBe(120);
+    } finally {
+      stopFollowing();
+      Object.assign(engine, previous);
+    }
+  });
+
   it("leaves Cloud running after an early stop and restarts the clock", async () => {
     const call = vi.spyOn(api, "engine");
     call.mockResolvedValue({ ...round, state: "RUNNING", elapsedMs: 0 });

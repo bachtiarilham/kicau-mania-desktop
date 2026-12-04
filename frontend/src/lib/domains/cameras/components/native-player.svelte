@@ -23,13 +23,14 @@
   let disposed = false;
   let requestFrame = 0;
   let sync: () => void = () => {};
+  const covered = $derived(engine.overlay || engine.preparationOverlay);
   function update() {
     if (!element || disposed) return;
     if (busy) {
       pending = true;
       return;
     }
-    const rect = playerGeometry(element, visible && !engine.overlay);
+    const rect = playerGeometry(element, visible && !covered);
     busy = true;
     (recording ? api.playRecording(id, rect) : api.player(id, rect, zoom))
       .then(() => (error = ""))
@@ -69,7 +70,7 @@
   $effect(() => {
     visible;
     zoom;
-    engine.overlay;
+    covered;
     sync();
   });
 </script>

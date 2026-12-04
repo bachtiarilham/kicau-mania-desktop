@@ -1,6 +1,6 @@
 export type ZoneId = "A" | "B" | "C" | "D";
 
-export type RoundState = "IDLE" | "RUNNING" | "INCOMPLETE" | "FINISHED";
+export type RoundState = "IDLE" | "PREPARING" | "RUNNING" | "INCOMPLETE" | "FINISHED";
 
 export interface ParticipantMapping {
   registrationId: string;
@@ -41,9 +41,11 @@ export type RoundSelection = {
 export type RoundSnapshot = Omit<RoundSelection, "participants"> & {
   arenaId: string;
   participants: Pick<ParticipantMapping, "gantanganNumber" | "birdName" | "ownerName">[];
-  state: "RUNNING" | "INCOMPLETE" | "FINISHED";
+  state: Exclude<RoundState, "IDLE">;
   elapsedMs: number;
   runId: string;
+  requiredJudges?: number[];
+  readyJudges?: number[];
 };
 
 export type RoundStorageData = Partial<RoundSelection> & {

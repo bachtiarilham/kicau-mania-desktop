@@ -4,7 +4,9 @@
 
   const stages = ["Rotasi 1", "Rotasi 2", "Rotasi 3", "Rotasi 4", "Putaran akhir", "Selesai"];
   const progress = $derived(getRoundProgress(roundStore.elapsedSeconds, roundStore.state));
+  const judgeReady = $derived(roundStore.judgeIndex !== null && roundStore.readyJudges.includes(roundStore.judgeIndex));
   const phase = $derived(roundStore.state === "IDLE" ? "Menunggu operator"
+    : roundStore.state === "PREPARING" ? judgeReady ? "Video siap · menunggu juri lain" : "Menyiapkan video zona"
     : roundStore.state === "INCOMPLETE" ? "Ronde belum selesai · menunggu pengulangan"
     : roundStore.state === "FINISHED" ? "Ronde selesai"
     : roundStore.roundRemainingSeconds === 0 ? "Waktu habis · menunggu operator"

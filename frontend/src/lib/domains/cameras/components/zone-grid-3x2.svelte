@@ -46,6 +46,7 @@
   let hudCollapsed = $state(false);
   const selectedZone = $derived(auth.role === "juri" ? roundStore.judgeZone : previewZone);
   const zoneWarning = $derived(roundStore.judgeZoneWarning);
+  const preparing = $derived(auth.role === "juri" && roundStore.state === "PREPARING");
 
   let notice = $state("");
   let announcedRun = "";
@@ -90,7 +91,7 @@
 
   const zoneSlots = $derived(cameraSlots(engine.channels).filter((slot) => slot.zone === selectedZone));
   $effect(() => {
-    if (focusId && !zoneSlots.some((slot) => slot.id === focusId)) focusId = null;
+    if (focusId && (preparing || !zoneSlots.some((slot) => slot.id === focusId))) focusId = null;
     if (audibleId && !zoneSlots.some((slot) => slot.id === audibleId)) audibleId = null;
   });
 
@@ -218,7 +219,7 @@
       {/if}
       {#if !selectedZone}
         <p class="grid min-h-0 flex-1 place-items-center text-center text-sm text-muted-foreground" role="status">
-          {roundStore.judgeRoundActive && !roundStore.judgeHasRoundAssignment ? "Anda tidak terdaftar sebagai juri pada ronde aktif." : "Menunggu operator memulai ronde."}
+          {(preparing || roundStore.judgeRoundActive) && !roundStore.judgeHasRoundAssignment ? "Anda tidak terdaftar sebagai juri pada ronde ini." : "Menunggu operator memulai ronde."}
         </p>
       {:else}
       <div
@@ -276,7 +277,8 @@
                 <button
                   type="button"
                   onclick={() => toggleFocus(slot.id)}
-                  class="flex h-6 w-6 items-center justify-center rounded text-foreground transition hover:bg-accent"
+                  disabled={preparing}
+                  class="flex h-6 w-6 items-center justify-center rounded text-foreground transition hover:bg-accent disabled:opacity-40"
                   aria-label={focusId === slot.id ? "Kembali ke 3x2" : "Fokus layar penuh"}
                   title={focusId === slot.id ? "Kembali ke 3x2" : "Fokus"}
                 >

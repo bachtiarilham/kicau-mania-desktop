@@ -140,7 +140,7 @@
     const request = requestVersion;
     const sameRound = r.id === roundStore.roundId;
     if (!arenaId || r.event_id !== eventId || roundStore.busy || selectingRound ||
-        (!sameRound && (engine.active || roundStore.state === "RUNNING"))) return;
+        (!sameRound && (engine.active || roundStore.roundInProgress))) return;
     selectingRound = true;
     roundsError = "";
     try {
@@ -150,7 +150,7 @@
         api.cloud<Row[]>(path + "/judges"),
       ]);
       if (request !== requestVersion || roundStore.eventId !== eventId || auth.arenaId !== arenaId ||
-          roundStore.busy || (!sameRound && (engine.active || roundStore.state === "RUNNING"))) return;
+          roundStore.busy || (!sameRound && (engine.active || roundStore.roundInProgress))) return;
       const judges = judgesResult.status === "fulfilled" ? judgesResult.value ?? [] : [];
       const parts = partsResult.status === "fulfilled" ? partsResult.value : [];
 
@@ -305,7 +305,7 @@
               {@const completed = ["JUDGING", "CLOSED"].includes(r.status) || (isActive && roundStore.state === "FINISHED")}
               <button
                 type="button"
-                disabled={selectingRound || engine.active || roundStore.busy || roundStore.state === "RUNNING"}
+                disabled={selectingRound || engine.active || roundStore.busy || roundStore.roundInProgress}
                 onclick={() => loadRoundIntoWorkspace(r)}
                 class="w-full flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition {isActive
                   ? 'border-emerald-500/60 bg-emerald-500/10'
@@ -410,7 +410,7 @@
       </section>
     </div>
 
-    {#if roundStore.state !== "RUNNING"}
+    {#if !roundStore.roundInProgress}
     <section class="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div class="flex items-center gap-2.5">

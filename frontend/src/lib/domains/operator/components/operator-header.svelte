@@ -91,7 +91,7 @@
         <button
           type="button"
           onclick={() => roundStore.resetRound()}
-          disabled={roundStore.busy || !roundStore.roundId || roundStore.state === "RUNNING"}
+          disabled={roundStore.busy || !roundStore.roundId || roundStore.roundInProgress}
           class="flex h-6 w-6 items-center justify-center rounded-lg bg-accent text-muted-foreground transition hover:bg-accent hover:text-foreground"
           title="Reset timer ke awal ronde"
         >
@@ -105,7 +105,7 @@
       <div class="flex items-center gap-2">
         <button
           type="button"
-          disabled={selectingRound || roundStore.busy || engine.active || !roundStore.roundId || roundStore.state === "RUNNING" || roundStore.closed}
+          disabled={selectingRound || roundStore.busy || engine.active || !roundStore.roundId || roundStore.roundInProgress || roundStore.closed}
           onclick={() => roundStore.startRound()}
           class="group relative flex h-10 items-center gap-2 rounded-full px-5 text-xs font-black tracking-wider text-white uppercase shadow-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed {roundStore.state === 'RUNNING' ? 'bg-emerald-600/60 shadow-emerald-600/20' : 'bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-500 hover:to-green-400 active:scale-95 shadow-emerald-500/30 hover:shadow-emerald-500/50'}"
         >
@@ -115,19 +115,19 @@
           <div class="flex h-5 w-5 items-center justify-center rounded-full bg-accent">
             <Play class="h-3 w-3 fill-current text-foreground ml-0.5" />
           </div>
-          <span>{roundStore.state === "RUNNING" ? "BERJALAN" : roundStore.closed ? "SELESAI" : roundStore.state === "INCOMPLETE" ? "START ULANG" : "START"}</span>
+          <span>{roundStore.state === "PREPARING" ? "MENUNGGU VIDEO JURI" : roundStore.state === "RUNNING" ? "BERJALAN" : roundStore.closed ? "SELESAI" : roundStore.state === "INCOMPLETE" ? "START ULANG" : "START"}</span>
         </button>
 
         <button
           type="button"
-          disabled={roundStore.busy || (roundStore.state !== "RUNNING" && !roundStore.commandError)}
+          disabled={roundStore.busy || (!roundStore.roundInProgress && !roundStore.commandError)}
           onclick={onStopRound}
           class="flex h-10 items-center gap-2 rounded-full px-5 text-xs font-black tracking-wider text-white uppercase shadow-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:scale-95 shadow-red-600/30 hover:shadow-red-600/50"
         >
           <div class="flex h-5 w-5 items-center justify-center rounded-full bg-accent">
             <Square class="h-3 w-3 fill-current text-foreground" />
           </div>
-          <span>STOP</span>
+          <span>{roundStore.state === "PREPARING" ? "BATALKAN" : "STOP"}</span>
         </button>
       </div>
     </div>

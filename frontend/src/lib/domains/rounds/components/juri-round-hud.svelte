@@ -38,7 +38,7 @@
     {#if showJudgeTimer && roundStore.state !== "IDLE"}
       <span class="mx-auto mb-2 font-mono text-xs font-bold text-red-500" role="timer" aria-label="Sisa zona" title="Sisa zona">{remaining}</span>
     {/if}
-    {#if assignedZone && (!isJudge || roundStore.judgeRoundActive)}
+    {#if assignedZone}
       <span class="mx-auto rounded-md bg-accent px-2 py-1 text-xs font-semibold text-primary" title={`Zona ${assignedZone}`}>{assignedZone}</span>
     {/if}
     <div class="flex-1"></div>
@@ -82,7 +82,7 @@
         </dl>
       </section>
 
-      {#if roundStore.roundId && judgeIndex !== null && (!isJudge || roundStore.judgeRoundActive)}
+      {#if roundStore.roundId && judgeIndex !== null && (!isJudge || assignedZone)}
         <section aria-label="Zona penilaian">
           <h2 class="px-5 pb-2 text-[9px] tracking-[.2em] text-muted-foreground uppercase">Zona penilaian</h2>
           <div class="space-y-1 px-3">

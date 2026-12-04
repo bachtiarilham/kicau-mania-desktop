@@ -10,6 +10,7 @@ class Engine {
   private readonly usecase = new EngineUseCase(this.repo);
 
   overlay = $state(false);
+  preparationOverlay = $state(false);
   draftID = $state("");
   session = $state<Row | null>(null);
   channels = $state<Row[]>([]);
@@ -188,7 +189,7 @@ class Engine {
       }
     });
     const offPlayer = this.usecase.repo.subscribe("player:status", (v) => {
-      this.playerStatus[v.channel_id] = v;
+      this.playerStatus[v.channel_id] = { ...v, observedAt: performance.now() };
     });
     return () => {
       offMetric();

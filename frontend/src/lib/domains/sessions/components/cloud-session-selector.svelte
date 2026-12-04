@@ -56,7 +56,7 @@
   }
 
   function applyEvent() {
-    if (loading || engine.active || roundStore.state === "RUNNING" || !selectedEvent) return;
+    if (loading || engine.active || roundStore.roundInProgress || !selectedEvent) return;
     auth.setArenaId(arenaId);
     roundStore.selectCloudEvent(selectedEvent.id, selectedEvent.title, selectedEvent.event_date?.slice(0, 10) || "", arenaName);
     onClose();
@@ -109,7 +109,7 @@
         </Button>
         <div class="flex items-center gap-2">
           <Button variant="ghost" size="sm" onclick={onClose}>Batal</Button>
-          <Button size="sm" onclick={applyEvent} disabled={loading || !selectedEvent || engine.active || roundStore.state === "RUNNING"}>
+          <Button size="sm" onclick={applyEvent} disabled={loading || !selectedEvent || engine.active || roundStore.roundInProgress}>
             Terapkan ke Arena &amp; Livestream
           </Button>
         </div>

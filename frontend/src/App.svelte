@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     Cctv,
     Settings,
@@ -20,6 +20,7 @@
   import { livestream } from "$lib/domains/livestream/handler.svelte";
   import OperatorDashboard from "$lib/domains/operator/components/operator-dashboard.svelte";
   import RoundChecklistPage from "$lib/domains/rounds/components/round-checklist-page.svelte";
+  import JudgeReadinessDialog from "$lib/domains/rounds/components/judge-readiness-dialog.svelte";
   import ZoneGrid3x2 from "$lib/domains/cameras/components/zone-grid-3x2.svelte";
   import { api, message } from "$lib/shared/api";
   import { engine } from "$lib/domains/engine/handler.svelte";
@@ -51,7 +52,8 @@
     if (checkingCloudSession || !auth.arenaId) return;
     if (auth.role === "juri") return roundStore.followArena(auth.arenaId);
     if (auth.role === "operator") {
-      void roundStore.recoverOperatorRound(auth.arenaId).catch(() => {});
+      const arenaId = auth.arenaId;
+      return untrack(() => roundStore.followOperatorRound(arenaId));
     }
   });
 
@@ -178,6 +180,9 @@
     </main>
   </div>
 {:else}
+  {#if auth.role === "operator"}
+    <JudgeReadinessDialog />
+  {/if}
   <div class="flex h-screen overflow-hidden bg-background">
     {#if sidebarOpen}
       <aside class="flex w-56 shrink-0 flex-col border-r border-border bg-card relative z-20">

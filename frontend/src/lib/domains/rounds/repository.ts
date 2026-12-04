@@ -8,6 +8,7 @@ export interface RoundRepository {
   saveStorage(data: RoundStorageData): void;
   getLocalRound(): Promise<RoundSnapshot | null>;
   startLocalRound(payload: Record<string, unknown>): Promise<RoundSnapshot>;
+  reportJudgeReady(report: { runId: string; slot: number; ready: boolean }): Promise<RoundSnapshot>;
   stopLocalRound(ids: { arenaId: string; roundId: string }): Promise<RoundSnapshot>;
   moveCloudRound(arenaId: string, roundId: string, action: "start" | "begin-judging", expected: string, next: string): Promise<void>;
   createSessionID(): Promise<string>;
@@ -44,6 +45,10 @@ export class DesktopRoundRepository implements RoundRepository {
 
   startLocalRound(payload: Record<string, unknown>): Promise<RoundSnapshot> {
     return api.engine<RoundSnapshot>("POST", `${roundPath}/start`, payload);
+  }
+
+  reportJudgeReady(report: { runId: string; slot: number; ready: boolean }): Promise<RoundSnapshot> {
+    return api.engine<RoundSnapshot>("POST", `${roundPath}/ready`, report);
   }
 
   stopLocalRound(ids: { arenaId: string; roundId: string }): Promise<RoundSnapshot> {

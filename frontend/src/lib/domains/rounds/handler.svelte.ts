@@ -1,7 +1,7 @@
 import { engine } from "$lib/domains/engine/handler.svelte";
 import { auth } from "$lib/domains/auth/handler.svelte";
 import { message } from "$lib/shared/api";
-import { gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+import { cameraSlots, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
 import {
   ROUND_DURATION_SECONDS,
   ROUND_FINAL_SECONDS,
@@ -56,6 +56,8 @@ class RoundStore {
   busy = $state(false);
   commandError = $state("");
   syncError = $state("");
+  requiredJudges = $state<number[]>([]);
+  readyJudges = $state<number[]>([]);
 
   readonly totalDurationSeconds = ROUND_DURATION_SECONDS;
   interval = $derived(getRoundInterval(this.elapsedSeconds));
@@ -68,24 +70,37 @@ class RoundStore {
   zoneRemainingSeconds = $derived(this.nextZoneElapsed - this.elapsedSeconds);
   private timer: ReturnType<typeof setInterval> | undefined;
   private anchor = 0;
+  private preparingSince = 0;
   runId = $state("");
+  roundInProgress = $derived(this.state === "PREPARING" || this.state === "RUNNING");
   judgeRoundActive = $derived(this.state === "RUNNING" && this.roundRemainingSeconds > 0);
   judgeHasRoundAssignment = $derived(this.roundId !== "" && this.judgeIndex !== null);
   judgeZone = $derived.by(() => {
     const judgeIndex = this.judgeIndex;
-    return this.judgeRoundActive && this.judgeHasRoundAssignment && judgeIndex !== null
+    return (this.state === "PREPARING" || this.judgeRoundActive) && this.judgeHasRoundAssignment && judgeIndex !== null
       ? getJudgeAssignedZone(judgeIndex, this.elapsedSeconds)
       : null;
   });
   nextJudgeZone = $derived.by(() => {
     const judgeIndex = this.judgeIndex;
-    return this.judgeZone && judgeIndex !== null && this.nextZoneElapsed < this.totalDurationSeconds
+    return this.judgeRoundActive && judgeIndex !== null && this.nextZoneElapsed < this.totalDurationSeconds
       ? getJudgeAssignedZone(judgeIndex, this.nextZoneElapsed)
       : null;
   });
   judgeZoneWarning = $derived(this.nextJudgeZone && this.zoneRemainingSeconds >= 1 && this.zoneRemainingSeconds <= 10
     ? { zone: this.nextJudgeZone, seconds: this.zoneRemainingSeconds }
     : null);
+
+  private judgeVideosReady(now: number) {
+    if (!engine.connected || !engine.channels.length || engine.overlay || !this.judgeZone) return false;
+    const usedSlots = new Set(this.participants.map(({ gantanganNumber }) => gantanganNumber));
+    return cameraSlots(engine.channels).every((slot) => {
+      if (slot.zone !== this.judgeZone || (!slot.attached && !usedSlots.has(slot.number))) return true;
+      const status = engine.playerStatus[slot.id];
+      return slot.attached && status?.state === "PLAYING" && Number(status.displayed) > 0 &&
+        Number(status.observedAt) >= this.preparingSince && now - Number(status.observedAt) < 3500;
+    });
+  }
 
   constructor() {
     const saved = this.repo.loadStorage();
@@ -197,9 +212,26 @@ class RoundStore {
     ) {
       return;
     }
-    if (snapshot.state !== "RUNNING" && (!refreshSelected || snapshot.roundId !== selectedRoundId)) return;
+    if (snapshot.state !== "RUNNING" && snapshot.state !== "PREPARING" && (!refreshSelected || snapshot.roundId !== selectedRoundId)) return;
     if (this.roundId !== snapshot.roundId) this.setRemoteSelection(snapshot);
     this.applyClock(snapshot, (performance.now() - started) / 2);
+  }
+
+  followOperatorRound(arenaId: string) {
+    let pending = false;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        await this.recoverOperatorRound(arenaId, this.roundInProgress);
+      } catch {
+      } finally {
+        pending = false;
+      }
+    };
+    void refresh();
+    const poll = setInterval(refresh, 1000);
+    return () => clearInterval(poll);
   }
 
   private setRemoteSelection(snapshot: RoundSnapshot) {
@@ -230,6 +262,16 @@ class RoundStore {
           this.setRemoteSelection(snapshot);
         }
         this.applyClock(snapshot, (performance.now() - requestStarted) / 2);
+        const slot = this.judgeIndex;
+        if (snapshot.state === "PREPARING" && slot !== null && this.judgeHasRoundAssignment) {
+          const reportStarted = performance.now();
+          const updated = await this.usecase.repo.reportJudgeReady({
+            runId: snapshot.runId, slot, ready: this.judgeVideosReady(reportStarted),
+          });
+          if (!disposed && updated.runId === this.runId) {
+            this.applyClock(updated, (performance.now() - reportStarted) / 2);
+          }
+        }
       } catch (error) {
         if (!disposed) this.syncError = `Sinkronisasi ronde terputus · ${message(error)}`;
       } finally {
@@ -247,7 +289,7 @@ class RoundStore {
   }
 
   async startRound() {
-    if (!this.roundId || this.state === "RUNNING" || this.closed || this.busy) return;
+    if (!this.roundId || this.roundInProgress || this.closed || this.busy) return;
     this.busy = true;
     this.commandError = "";
     let started = false;
@@ -313,7 +355,7 @@ class RoundStore {
       engine.draftID = "";
     } catch (error) {
       if (started) engine.draftID = "";
-      this.commandError = `${started ? "Ronde berjalan, rekaman gagal dimulai" : "Ronde gagal dimulai"} · ${message(error)}`;
+      this.commandError = `${started ? "Rekaman ronde gagal dimulai" : "Ronde gagal dimulai"} · ${message(error)}`;
     } finally {
       this.busy = false;
     }
@@ -351,6 +393,8 @@ class RoundStore {
     this.stopTicker();
     this.state = "IDLE";
     this.elapsedSeconds = 0;
+    this.requiredJudges = [];
+    this.readyJudges = [];
     this.commandError = "";
     this.runId = "";
   }
@@ -358,7 +402,12 @@ class RoundStore {
   private applyClock(snapshot: RoundSnapshot, transitMs = 0) {
     const sameRun = this.runId && this.runId === snapshot.runId;
     const currentElapsed = sameRun && this.state === "RUNNING" && snapshot.state === "RUNNING" ? this.elapsedSeconds * 1000 : 0;
+    if (snapshot.state === "PREPARING" && (!sameRun || this.state !== "PREPARING")) {
+      this.preparingSince = performance.now();
+    }
     this.state = snapshot.state;
+    this.requiredJudges = snapshot.requiredJudges ?? [];
+    this.readyJudges = snapshot.readyJudges ?? [];
     const elapsedMs = Math.max(currentElapsed, snapshot.elapsedMs + (this.state === "RUNNING" ? transitMs : 0));
     this.anchor = performance.now() - elapsedMs;
     this.runId = snapshot.runId;

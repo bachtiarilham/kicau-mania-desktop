@@ -36,7 +36,7 @@ func (u *usecase) Bootstrap(ctx context.Context) (map[string]any, error) {
 
 func (u *usecase) Engine(ctx context.Context, method, path string, body map[string]any) (any, error) {
 	if method == "GET" && path == "/api/v1/local/round" ||
-		method == "POST" && (path == "/api/v1/local/round/start" || path == "/api/v1/local/round/stop") {
+		method == "POST" && (path == "/api/v1/local/round/start" || path == "/api/v1/local/round/stop" || path == "/api/v1/local/round/ready") {
 		var out any
 		err := u.engine.Call(ctx, method, path, body, &out)
 		return out, err

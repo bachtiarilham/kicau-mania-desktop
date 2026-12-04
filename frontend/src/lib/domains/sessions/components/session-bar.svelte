@@ -101,7 +101,9 @@
 
   async function handleStopClick() {
     void api.hidePlayers();
-    if (roundStore.state === "RUNNING" && !(await roundStore.stopRound())) return;
+    const preparing = roundStore.state === "PREPARING";
+    if (roundStore.roundInProgress && !(await roundStore.stopRound())) return;
+    if (preparing) return;
     if (!sessionName) {
       sessionName = generateSessionName();
     }
