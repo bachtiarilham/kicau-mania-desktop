@@ -4,6 +4,7 @@ import { cameraSlots } from "$lib/domains/cameras/components/camera-slots";
 import { auth } from "$lib/domains/auth/handler.svelte";
 import { engine } from "$lib/domains/engine/handler.svelte";
 import { getJudgeAssignedZone, getJudgeRotationSchedule, getRoundInterval, getRoundProgress, roundStore } from "./handler.svelte";
+import { playZoneWarningSound } from "./zone-warning-sound";
 
 const round = {
   arenaId: "arena-1", eventId: "event-1", roundId: "round-1", eventName: "Piala Umi Kasum",
@@ -274,5 +275,46 @@ describe("official round timetable", () => {
     roundStore.selectCloudEvent("event-2", "Next event");
     expect(roundStore.roundId).toBe("");
     expect(roundStore.jurors).toEqual([]);
+  });
+
+  it("plays a two-tone Web Audio chime for the 10-second zone warning and safely no-ops without AudioContext", () => {
+    try {
+      vi.stubGlobal("AudioContext", undefined);
+      vi.stubGlobal("webkitAudioContext", undefined);
+      expect(playZoneWarningSound()).toBe(false);
+
+      const oscillators: Array<{ start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }> = [];
+      class MockAudioContext {
+        state = "running";
+        currentTime = 1;
+        destination = {};
+        resume = vi.fn().mockResolvedValue(undefined);
+        close = vi.fn().mockResolvedValue(undefined);
+        createOscillator() {
+          const osc = {
+            type: "sine",
+            frequency: { setValueAtTime: vi.fn() },
+            connect: vi.fn(),
+            start: vi.fn(),
+            stop: vi.fn(),
+          };
+          oscillators.push(osc);
+          return osc;
+        }
+        createGain() {
+          return {
+            gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+            connect: vi.fn(),
+          };
+        }
+      }
+      vi.stubGlobal("AudioContext", MockAudioContext);
+      expect(playZoneWarningSound()).toBe(true);
+      expect(oscillators).toHaveLength(2);
+      expect(oscillators[0].start).toHaveBeenCalledTimes(1);
+      expect(oscillators[1].start).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

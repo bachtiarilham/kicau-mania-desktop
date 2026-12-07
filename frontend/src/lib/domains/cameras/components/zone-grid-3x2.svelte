@@ -18,6 +18,9 @@
   import AudioMeter from "$lib/components/shared/audio-meter.svelte";
   import JuriRoundHud from "$lib/domains/rounds/components/juri-round-hud.svelte";
   import RoundProgress from "$lib/domains/rounds/components/round-progress.svelte";
+  import GantanganGrid24 from "$lib/domains/operator/components/grid/gantangan-grid-24.svelte";
+  import SpotlightView from "$lib/domains/operator/components/spotlight/spotlight-view.svelte";
+  import { playZoneWarningSound } from "$lib/domains/rounds/zone-warning-sound";
   import { api } from "$lib/shared/api";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import { roundStore } from "$lib/domains/rounds/handler.svelte";
@@ -52,6 +55,19 @@
   let announcedRun = "";
   let announcedZone = "";
   let finishedRun = "";
+  let warnedZoneKey = "";
+
+  $effect(() => {
+    if (auth.role !== "juri" || !roundStore.judgeHasRoundAssignment || !zoneWarning) {
+      if (!zoneWarning) warnedZoneKey = "";
+      return;
+    }
+    const key = `${roundStore.runId}:${zoneWarning.zone}`;
+    if (warnedZoneKey !== key) {
+      warnedZoneKey = key;
+      playZoneWarningSound();
+    }
+  });
 
   $effect(() => {
     if (auth.role !== "juri") return;
@@ -89,10 +105,13 @@
     }
   });
 
-  const zoneSlots = $derived(cameraSlots(engine.channels).filter((slot) => slot.zone === selectedZone));
+  const allSlots = $derived(cameraSlots(engine.channels));
+  const zoneSlots = $derived(allSlots.filter((slot) => slot.zone === selectedZone));
+  const activeSlots = $derived(selectedZone ? zoneSlots : allSlots);
+  const focusedStream = $derived(focusId ? activeSlots.find((slot) => slot.id === focusId) : undefined);
   $effect(() => {
-    if (focusId && (preparing || !zoneSlots.some((slot) => slot.id === focusId))) focusId = null;
-    if (audibleId && !zoneSlots.some((slot) => slot.id === audibleId)) audibleId = null;
+    if (focusId && (preparing || !activeSlots.some((slot) => slot.id === focusId))) focusId = null;
+    if (audibleId && !activeSlots.some((slot) => slot.id === audibleId)) audibleId = null;
   });
 
   async function toggleAudio(id: string) {
@@ -218,9 +237,36 @@
         {/if}
       {/if}
       {#if !selectedZone}
-        <p class="grid min-h-0 flex-1 place-items-center text-center text-sm text-muted-foreground" role="status">
-          {(preparing || roundStore.judgeRoundActive) && !roundStore.judgeHasRoundAssignment ? "Anda tidak terdaftar sebagai juri pada ronde ini." : "Menunggu operator memulai ronde."}
-        </p>
+        {#if (preparing || roundStore.judgeRoundActive) && !roundStore.judgeHasRoundAssignment}
+          <p class="grid min-h-0 flex-1 place-items-center text-center text-sm text-muted-foreground" role="status">
+            Anda tidak terdaftar sebagai juri pada ronde ini.
+          </p>
+        {:else}
+          <div class="flex shrink-0 items-center justify-between rounded-lg border border-border bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground" role="status">
+            <span>Menunggu operator memulai ronde · Menampilkan 24 gantangan</span>
+            <span class="font-mono text-[10px]">24 KAMERA</span>
+          </div>
+          {#if focusedStream}
+            <SpotlightView
+              stream={focusedStream}
+              zoom={zoomed[focusedStream.id] ?? 100}
+              onClose={() => (focusId = null)}
+              onZoomChange={(zoom) => (zoomed[focusedStream.id] = zoom)}
+            />
+          {:else}
+            <div class="min-h-0 flex-1 overflow-y-auto pr-1">
+              <GantanganGrid24
+                streams={allSlots}
+                selectedFilter="all"
+                {audibleId}
+                {zoomed}
+                onToggleAudio={toggleAudio}
+                onSpotlight={toggleFocus}
+                onZoomChange={(id, zoom) => (zoomed[id] = zoom)}
+              />
+            </div>
+          {/if}
+        {/if}
       {:else}
       <div
         class="grid min-h-0 w-full flex-1 gap-2"
