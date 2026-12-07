@@ -46,7 +46,7 @@ func TestLoginDoesNotPersistTokensRejectedByProfile(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/auth/login":
-			_, _ = w.Write([]byte(`{"success":true,"data":{"pre_auth_token":"challenge","accessible_scopes":[{"scope_id":"arena:one:PESERTA","role":"PESERTA","arena_id":"one"},{"scope_id":"global:ADMIN","role":"ADMIN"},{"scope_id":"global:SUPERADMIN","role":"SUPERADMIN","scope_type":"GLOBAL"}]}}`))
+			_, _ = w.Write([]byte(`{"success":true,"data":{"pre_auth_token":"challenge","accessible_scopes":[{"scope_id":"arena:one:PESERTA_LOMBA","role":"PESERTA_LOMBA","arena_id":"one"},{"scope_id":"global:ADMINISTRATOR_MEGA_APPS","role":"ADMINISTRATOR_MEGA_APPS"},{"scope_id":"global:SUPERADMIN","role":"SUPERADMIN","scope_type":"GLOBAL"}]}}`))
 		case "/api/v1/auth/select-scope":
 			var input map[string]string
 			if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input["scope_id"] != "global:SUPERADMIN" {
@@ -87,7 +87,7 @@ func TestOpaqueSessionRefreshLogoutAndOriginIsolation(t *testing.T) {
 				"token_type":     "PRE_AUTH",
 				"expires_in":     300,
 				"accessible_scopes": []any{
-					map[string]any{"scope_id": "arena:arena-1:OPERATOR", "role": "OPERATOR", "scope_type": "ARENA", "arena_id": "arena-1"},
+					map[string]any{"scope_id": "arena:arena-1:OPERATOR_MEGA_APPS", "role": "OPERATOR_MEGA_APPS", "scope_type": "ARENA", "arena_id": "arena-1"},
 				},
 			}
 		} else if r.URL.Path == "/api/v1/auth/select-scope" || r.URL.Path == "/api/v1/auth/refresh" {

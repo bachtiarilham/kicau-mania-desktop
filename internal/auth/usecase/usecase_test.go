@@ -42,7 +42,7 @@ func TestAuthUsecase_Login(t *testing.T) {
 	}
 
 	mockAdmin := &mockCloud{
-		loginRes: map[string]any{"roles": []any{"ADMIN"}},
+		loginRes: map[string]any{"roles": []any{"ADMINISTRATOR_MEGA_APPS"}},
 	}
 	ucAdmin := authUC.New(mockAdmin)
 	if profile, err := ucAdmin.Login(ctx, "admin@example.com", "pass"); err == nil || profile != nil || !mockAdmin.loggedOut {

@@ -81,7 +81,7 @@ func TestArenaSettingsRequireCloudSuperadmin(t *testing.T) {
 	}))
 	defer server.Close()
 
-	for _, role := range []string{"ADMIN", "OPERATOR", "JURI", "SUPERADMIN"} {
+	for _, role := range []string{"ADMINISTRATOR_MEGA_APPS", "OPERATOR_MEGA_APPS", "JURI_LAPANGAN", "SUPERADMIN"} {
 		t.Run(role, func(t *testing.T) {
 			uc := engineUC.New(gateway.New(server.URL), &mockCloud{roles: []string{role}}, &mockConfig{})
 			for _, endpoint := range []struct{ method, path string }{

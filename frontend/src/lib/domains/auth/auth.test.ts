@@ -32,8 +32,8 @@ describe("auth store", () => {
 
   it("rejects the removed Admin role in cached sessions and cloud scope selection", () => {
     expect(isDesktopRole("admin")).toBe(false);
-    expect(loginDesktopRole({ roles: ["ADMIN"] })).toBeNull();
-    expect(loginDesktopRole({ roles: ["ADMIN", "SUPERADMIN"], active_scope: { role: "ADMIN" } })).toBeNull();
+    expect(loginDesktopRole({ roles: ["ADMINISTRATOR_MEGA_APPS"] })).toBeNull();
+    expect(loginDesktopRole({ roles: ["ADMINISTRATOR_MEGA_APPS", "SUPERADMIN"], active_scope: { role: "ADMINISTRATOR_MEGA_APPS" } })).toBeNull();
   });
 
   it("logs out cleanly", () => {
