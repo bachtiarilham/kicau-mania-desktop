@@ -107,10 +107,10 @@
           type="button"
           disabled={selectingRound || roundStore.busy || engine.active || !roundStore.roundId || roundStore.roundInProgress || roundStore.closed}
           onclick={() => roundStore.startRound()}
-          class="group relative flex h-10 items-center gap-2 rounded-full px-5 text-xs font-black tracking-wider text-white uppercase shadow-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed {roundStore.state === 'RUNNING' ? 'bg-emerald-600/60 shadow-emerald-600/20' : 'bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-500 hover:to-green-400 active:scale-95 shadow-emerald-500/30 hover:shadow-emerald-500/50'}"
+          class="group relative flex h-10 items-center gap-2 rounded-full px-5 text-xs font-black tracking-wider text-white uppercase shadow-lg transition-shadow duration-200 disabled:opacity-40 disabled:cursor-not-allowed {roundStore.state === 'RUNNING' ? 'bg-emerald-600/60 shadow-emerald-600/20' : 'bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-500 hover:to-green-400 active:shadow-none shadow-emerald-500/30 hover:shadow-emerald-500/50'}"
         >
           {#if roundStore.state === "RUNNING"}
-            <span class="absolute -inset-1 rounded-full bg-emerald-500/20 animate-ping"></span>
+            <span aria-hidden="true" class="pointer-events-none absolute -inset-1 rounded-full bg-emerald-500/20 animate-ping"></span>
           {/if}
           <div class="flex h-5 w-5 items-center justify-center rounded-full bg-accent">
             <Play class="h-3 w-3 fill-current text-foreground ml-0.5" />
@@ -122,7 +122,7 @@
           type="button"
           disabled={roundStore.busy || (!roundStore.roundInProgress && !roundStore.commandError)}
           onclick={onStopRound}
-          class="flex h-10 items-center gap-2 rounded-full px-5 text-xs font-black tracking-wider text-white uppercase shadow-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:scale-95 shadow-red-600/30 hover:shadow-red-600/50"
+          class="flex h-10 items-center gap-2 rounded-full px-5 text-xs font-black tracking-wider text-white uppercase shadow-lg transition-shadow duration-200 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:shadow-none shadow-red-600/30 hover:shadow-red-600/50"
         >
           <div class="flex h-5 w-5 items-center justify-center rounded-full bg-accent">
             <Square class="h-3 w-3 fill-current text-foreground" />
