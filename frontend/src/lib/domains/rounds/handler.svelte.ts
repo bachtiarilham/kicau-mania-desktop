@@ -244,7 +244,7 @@ class RoundStore {
   private setRemoteSelection(snapshot: RoundSnapshot) {
     this.setSelection({
       ...snapshot,
-      participants: snapshot.participants.map((p) => ({ ...p, registrationId: "", gantanganId: "" })),
+      participants: (snapshot.participants ?? []).map((p) => ({ ...p, registrationId: "", gantanganId: "" })),
     });
   }
 
@@ -259,8 +259,9 @@ class RoundStore {
       try {
         const snapshot = await this.usecase.repo.getLocalRound();
         if (disposed) return;
-        this.syncError = "";
-        if (!snapshot || snapshot.arenaId !== arenaId) {
+        const differentArena = !!snapshot && !!arenaId && snapshot.arenaId !== arenaId;
+        this.syncError = differentArena ? "Server LAN sedang menjalankan ronde dari arena lain." : "";
+        if (!snapshot || differentArena) {
           this.setSelection({});
           this.resetRound();
           return;

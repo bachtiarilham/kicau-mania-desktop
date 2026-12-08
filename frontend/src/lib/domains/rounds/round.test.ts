@@ -210,16 +210,16 @@ describe("official round timetable", () => {
     }
   });
 
-  it("opens the initial zone before the clock and reports only fresh displayed videos", async () => {
-    auth.login("juri", "judge@example.test", "Juri 1", "1", round.arenaId);
-    const preparing = { ...round, state: "PREPARING", runId: "video-run", elapsedMs: 0 };
+  it("lets a globally scoped judge open the initial zone and report fresh displayed videos", async () => {
+    auth.login("juri", "judge@example.test", "Juri 1", "1");
+    const preparing = { ...round, participants: null, state: "PREPARING", runId: "video-run", elapsedMs: 0 };
     const call = vi.spyOn(api, "engine").mockResolvedValue(preparing);
     const previous = { channels: engine.channels, connected: engine.connected, playerStatus: engine.playerStatus };
     engine.connected = true;
     engine.channels = [{ id: "gantangan01" }, { id: "gantangan02" }, { id: "gantangan07" }];
     const playing = { state: "PLAYING", displayed: 10, observedAt: performance.now() - 100 };
     engine.playerStatus = { gantangan01: playing, gantangan02: playing };
-    const stopFollowing = roundStore.followArena(round.arenaId);
+    const stopFollowing = roundStore.followArena(auth.arenaId);
     const readyReport = { runId: "video-run", slot: 0 };
 
     try {

@@ -53,10 +53,10 @@
   }
 
   $effect(() => {
-    if (checkingCloudSession || !auth.arenaId) return;
-    if (auth.role === "juri") return roundStore.followArena(auth.arenaId);
-    if (auth.role === "operator") {
-      const arenaId = auth.arenaId;
+    if (checkingCloudSession || !auth.isLoggedIn) return;
+    const arenaId = auth.arenaId;
+    if (auth.role === "juri") return untrack(() => roundStore.followArena(arenaId));
+    if (auth.role === "operator" && arenaId) {
       return untrack(() => roundStore.followOperatorRound(arenaId));
     }
   });

@@ -42,7 +42,7 @@ export type RoundSelection = {
 
 export type RoundSnapshot = Omit<RoundSelection, "participants"> & {
   arenaId: string;
-  participants: Pick<ParticipantMapping, "gantanganNumber" | "birdName" | "ownerName">[];
+  participants: Pick<ParticipantMapping, "gantanganNumber" | "birdName" | "ownerName">[] | null;
   state: Exclude<RoundState, "IDLE">;
   elapsedMs: number;
   runId: string;
