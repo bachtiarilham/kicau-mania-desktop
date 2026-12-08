@@ -164,8 +164,10 @@
           gantanganNumber: num,
           birdName: p.bird_name || "",
           birdCode: p.bird_code,
-          ownerName: p.owner_name || p.participant_name || p.registrant_name || "",
-          ownerPhone: p.owner_phone || p.participant_phone || p.registrant_phone || "",
+          ownerName: p.owner_name || "",
+          ownerPhone: p.owner_phone || "",
+          registrantName: p.registrant_name || "",
+          registrantPhone: p.registrant_phone || "",
           channelId: channels[num - 1]?.id,
           uploadEligible: p.status === "CONFIRMED" && p.payment_status === "VERIFIED",
         };
@@ -233,6 +235,8 @@
         row.participant?.birdCode || "",
         row.participant?.ownerName || "",
         row.participant?.ownerPhone || "",
+        row.participant?.registrantName || "",
+        row.participant?.registrantPhone || "",
       ]
         .join(" ")
         .toLowerCase();
@@ -242,7 +246,7 @@
 
   const activeNumbers = $derived([...new Set(roundStore.participants.map((p) => p.gantanganNumber).filter(Boolean))]);
   const unassignedParticipants = $derived(roundStore.participants.filter((p) => !p.gantanganNumber &&
-    [p.birdName, p.birdCode, p.ownerName, p.ownerPhone].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()))));
+    [p.birdName, p.birdCode, p.ownerName, p.ownerPhone, p.registrantName, p.registrantPhone].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()))));
 
   const verifiedCount = $derived(
     activeNumbers.filter((num) => roundStore.isGantanganChecked(roundStore.roundId, num)).length
@@ -480,7 +484,7 @@
                 <th class="px-3 py-2.5">Zona</th>
                 <th class="px-3 py-2.5">Nama Burung & Kode</th>
                 <th class="px-3 py-2.5">Pemilik / Peserta</th>
-                <th class="px-3 py-2.5">No. WhatsApp</th>
+                <th class="px-3 py-2.5">Kontak Pemilik / Peserta</th>
                 <th class="px-3 py-2.5 text-right">Status</th>
               </tr>
             </thead>
@@ -526,6 +530,9 @@
                   </td>
                   <td class="px-3 py-2 text-foreground">
                     {row.participant?.ownerName || "—"}
+                    {#if row.participant?.registrantName}
+                      <div class="text-xs text-muted-foreground">Peserta: {row.participant.registrantName}</div>
+                    {/if}
                   </td>
                   <td class="px-3 py-2 font-mono">
                     {#if row.participant?.ownerPhone}
@@ -535,6 +542,9 @@
                       </span>
                     {:else}
                       <span class="text-muted-foreground">—</span>
+                    {/if}
+                    {#if row.participant?.registrantPhone}
+                      <div class="text-xs text-muted-foreground">{row.participant.registrantPhone}</div>
                     {/if}
                   </td>
                   <td class="px-3 py-2 text-right">
@@ -560,8 +570,18 @@
                     <div class="font-bold">{participant.birdName || "—"}</div>
                     {#if participant.birdCode}<div class="font-mono text-muted-foreground">{participant.birdCode}</div>{/if}
                   </td>
-                  <td class="px-3 py-2">{participant.ownerName || "—"}</td>
-                  <td class="px-3 py-2 font-mono">{participant.ownerPhone || "—"}</td>
+                  <td class="px-3 py-2">
+                    {participant.ownerName || "—"}
+                    {#if participant.registrantName}
+                      <div class="text-xs text-muted-foreground">Peserta: {participant.registrantName}</div>
+                    {/if}
+                  </td>
+                  <td class="px-3 py-2 font-mono">
+                    {participant.ownerPhone || "—"}
+                    {#if participant.registrantPhone}
+                      <div class="text-xs text-muted-foreground">{participant.registrantPhone}</div>
+                    {/if}
+                  </td>
                   <td class="px-3 py-2 text-right text-muted-foreground">Menunggu gantangan</td>
                 </tr>
               {/each}

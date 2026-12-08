@@ -10,6 +10,8 @@ export interface ParticipantMapping {
   birdCode?: string;
   ownerName: string;
   ownerPhone?: string;
+  registrantName?: string;
+  registrantPhone?: string;
   channelId?: string;
   uploadEligible?: boolean;
 }
