@@ -89,6 +89,7 @@ func TestArenaSettingsRequireCloudSuperadmin(t *testing.T) {
 				{"POST", "/api/v1/setup/arena"},
 				{"POST", "/api/v1/setup/%61rena/test-camera"},
 				{"POST", "/api/v1/setup/arena/test-nvr"},
+				{"DELETE", "/api/v1/desktop/cloud?engine_id=1"},
 			} {
 				_, err := uc.Engine(context.Background(), endpoint.method, endpoint.path, nil)
 				if (err == nil) != (role == "SUPERADMIN") {

@@ -181,7 +181,7 @@
         channels.push({ id: overview.id, ip: overview.ip.trim(), source: overview.source.trim() });
       }
       if (settings.public_streams?.some((stream) => !channels.some((item) => item.id === stream.channel_id))) {
-        throw new Error("Lepas konfigurasi Siaran publik kamera di Pengaturan Arena → Umum sebelum mengosongkan URL RTSP-nya.");
+        throw new Error("Hapus relay manual kamera di Pengaturan Arena → Siaran Publik sebelum mengosongkan URL RTSP-nya.");
       }
       await api.engine("POST", endpoint, {
         revision: settings.revision,

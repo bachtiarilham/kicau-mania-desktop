@@ -57,7 +57,8 @@ func (u *usecase) Engine(ctx context.Context, method, path string, body map[stri
 	}
 	const arenaSettings = "/api/v1/setup/arena"
 	cleanPath := pathutil.Clean(endpoint.Path)
-	if cleanPath == arenaSettings || strings.HasPrefix(cleanPath, arenaSettings+"/") {
+	if cleanPath == arenaSettings || strings.HasPrefix(cleanPath, arenaSettings+"/") ||
+		(cleanPath == "/api/v1/desktop/cloud" && method != "GET") {
 		var profile struct {
 			Roles []string `json:"roles"`
 		}
@@ -105,7 +106,7 @@ func (u *usecase) Pair(ctx context.Context, arena string) (any, error) {
 	}
 	if current["paired"] == true {
 		if current["arena_id"] != arena {
-			return nil, errors.New("Engine ini sudah dipasangkan ke arena lain. Gunakan engine terpisah agar antrean lama tetap aman.")
+			return nil, errors.New("Local App sudah terhubung ke arena lain. Lepas hubungan yang aktif dari Pengaturan Arena terlebih dahulu.")
 		}
 		if existing, ok := current["engine_id"].(string); ok && existing != "" {
 			id = existing

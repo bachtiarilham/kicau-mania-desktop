@@ -13,6 +13,7 @@
     Film,
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
+  import ArenaPublicBroadcastSettings from "$lib/domains/engine/components/arena-public-broadcast-settings.svelte";
   import ArenaSettings from "$lib/domains/engine/components/arena-settings.svelte";
   import ArenaCCTVSettings from "$lib/domains/engine/components/arena-cctv-settings.svelte";
 
@@ -31,7 +32,7 @@
   import { roundStore } from "$lib/domains/rounds/handler.svelte";
 
   let tab = $state("operator");
-  let arenaPage = $state<"general" | "cctv">("general");
+  let arenaPage = $state<"general" | "cctv" | "broadcast">("general");
   let sidebarOpen = $state(true);
   let noticeDismissed = $state(false);
   let checkingCloudSession = $state(true);
@@ -301,8 +302,11 @@
           <div class="mx-auto mb-4 flex w-full max-w-6xl gap-2" aria-label="Bagian Pengaturan Arena">
             <button type="button" class="rounded-md px-3 py-2 text-sm aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" aria-current={arenaPage === "general" ? "page" : undefined} onclick={() => (arenaPage = "general")}>Umum</button>
             <button type="button" class="rounded-md px-3 py-2 text-sm aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" aria-current={arenaPage === "cctv" ? "page" : undefined} onclick={() => (arenaPage = "cctv")}>CCTV Arena</button>
+            <button type="button" class="rounded-md px-3 py-2 text-sm aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" aria-current={arenaPage === "broadcast" ? "page" : undefined} onclick={() => (arenaPage = "broadcast")}>Siaran Publik</button>
           </div>
-          {#if arenaPage === "cctv"}
+          {#if arenaPage === "broadcast"}
+            <ArenaPublicBroadcastSettings openGeneral={() => (arenaPage = "general")} />
+          {:else if arenaPage === "cctv"}
             <ArenaCCTVSettings />
           {:else}
             <ArenaSettings />
