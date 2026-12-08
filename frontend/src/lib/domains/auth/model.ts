@@ -13,7 +13,7 @@ export function isDesktopRole(role: unknown): role is UserRole {
 function desktopRole(role: unknown): UserRole | null {
   const normalized = String(role ?? "").toLowerCase();
   if (normalized === "operator_mega_apps") return "operator";
-  if (normalized === "juri_kepala" || normalized === "juri_lapangan" || normalized === "juri_apps" || normalized === "judge") {
+  if (normalized === "juri_kepala" || normalized === "juri_lapangan" || normalized === "juri_monitor" || normalized === "judge") {
     return "juri";
   }
   return isDesktopRole(normalized) ? normalized : null;

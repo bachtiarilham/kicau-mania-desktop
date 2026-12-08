@@ -58,6 +58,13 @@ func TestAuthUsecase_Login(t *testing.T) {
 		t.Fatal("expected profile, got nil")
 	}
 
+	monitor := authUC.New(&mockCloud{loginRes: map[string]any{
+		"active_scope": map[string]any{"role": "JURI_MONITOR"},
+	}})
+	if profile, err := monitor.Login(ctx, "monitor@example.com", "pass"); err != nil || profile == nil {
+		t.Fatalf("expected desktop login for JURI_MONITOR, got %v", err)
+	}
+
 	mockJudge := &mockCloud{
 		loginRes: map[string]any{"roles": []any{"JUDGE"}},
 	}

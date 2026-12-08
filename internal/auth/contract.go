@@ -7,7 +7,7 @@ import (
 
 func IsDesktopRole(role string) bool {
 	switch strings.ToUpper(role) {
-	case "SUPERADMIN", "OPERATOR_MEGA_APPS", "JURI_KEPALA", "JURI_LAPANGAN", "JURI_APPS", "JUDGE":
+	case "SUPERADMIN", "OPERATOR_MEGA_APPS", "JURI_KEPALA", "JURI_LAPANGAN", "JURI_MONITOR", "JUDGE":
 		return true
 	default:
 		return false

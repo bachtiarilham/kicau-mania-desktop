@@ -36,6 +36,12 @@ describe("auth store", () => {
     expect(loginDesktopRole({ roles: ["ADMINISTRATOR_MEGA_APPS", "SUPERADMIN"], active_scope: { role: "ADMINISTRATOR_MEGA_APPS" } })).toBeNull();
   });
 
+  it("accepts JURI_MONITOR as a judge", () => {
+    const role = "JURI_MONITOR";
+    expect(loginDesktopRole({ active_scope: { role } })).toBe("juri");
+    expect(loginDesktopRole({ arena_roles: [{ role }] })).toBe("juri");
+  });
+
   it("logs out cleanly", () => {
     auth.login("superadmin");
     expect(auth.isLoggedIn).toBe(true);
