@@ -4,6 +4,7 @@ import { cameraSlots } from "$lib/domains/cameras/components/camera-slots";
 import { auth } from "$lib/domains/auth/handler.svelte";
 import { engine } from "$lib/domains/engine/handler.svelte";
 import { getJudgeAssignedZone, getJudgeRotationSchedule, getRoundInterval, getRoundProgress, roundStore } from "./handler.svelte";
+import { resolveJudgeIndex, resolveMonitorJudges } from "./usecase";
 import { playZoneWarningSound } from "./zone-warning-sound";
 
 const round = {
@@ -333,5 +334,41 @@ describe("official round timetable", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("monitor judges from Cloud", () => {
+  it("uses monitor slots and preserves an empty slot before an assigned monitor", () => {
+    const assignment = resolveMonitorJudges({
+      field_judge_1: "Dedi",
+      head_judge_name: "Eko",
+      monitor_judge_1: " Rudi Junior ",
+      monitor_judge_3: "Bayu",
+    }, [
+      { judge_name: "Dedi", judge_user_id: "10" },
+      { judge_name: "Eko", judge_user_id: "11" },
+      { judge_name: "rudi   junior", judge_user_id: "12" },
+      { judge_name: "Bayu", judge_user_id: "13" },
+    ]);
+    expect(assignment).toEqual({
+      jurors: ["Rudi Junior", "", "Bayu", ""],
+      jurorIds: ["12", "", "13", ""],
+    });
+    expect(resolveJudgeIndex(assignment.jurorIds, assignment.jurors, "13", "Bayu")).toBe(2);
+    expect(resolveJudgeIndex(assignment.jurorIds, assignment.jurors, "10", "Dedi")).toBeNull();
+  });
+
+  it("shows a monitor saved on the round even without a matching roster entry", () => {
+    expect(resolveMonitorJudges({ monitor_judge_2: "Rudi" }, [{ judge_name: "Dedi", judge_user_id: "10" }])).toEqual({
+      jurors: ["", "Rudi", "", ""],
+      jurorIds: ["", "", "", ""],
+    });
+  });
+
+  it("leaves monitor rotation unassigned when the round only has field judges", () => {
+    expect(resolveMonitorJudges({ field_judge_1: "Dedi" }, [{ judge_name: "Dedi", judge_user_id: "10" }])).toEqual({
+      jurors: [],
+      jurorIds: [],
+    });
   });
 });

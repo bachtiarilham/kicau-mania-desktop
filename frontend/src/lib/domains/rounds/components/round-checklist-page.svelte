@@ -27,6 +27,7 @@
     type ParticipantMapping,
     type ZoneId,
   } from "$lib/domains/rounds/handler.svelte";
+  import { resolveMonitorJudges } from "$lib/domains/rounds/usecase";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import { auth } from "$lib/domains/auth/handler.svelte";
   import { all, api, message, type Row } from "$lib/shared/api";
@@ -151,7 +152,11 @@
       ]);
       if (request !== requestVersion || roundStore.eventId !== eventId || auth.arenaId !== arenaId ||
           roundStore.busy || (!sameRound && (engine.active || roundStore.roundInProgress))) return;
-      const judges = judgesResult.status === "fulfilled" ? judgesResult.value ?? [] : [];
+      const judges = judgesResult.status === "fulfilled"
+        ? judgesResult.value ?? []
+        : sameRound
+          ? roundStore.jurors.map((name, index) => ({ judge_name: name, judge_user_id: roundStore.jurorIds[index] }))
+          : [];
       const parts = partsResult.status === "fulfilled" ? partsResult.value : [];
 
       const channels = gantanganChannels(engine.channels);
@@ -173,10 +178,9 @@
         };
       });
 
-      const assigned = [r.field_judge_1, r.field_judge_2, r.field_judge_3, r.field_judge_4];
-      const formattedJurors = assigned.some(Boolean)
-        ? assigned.map((name) => name || "")
-        : judgesResult.status === "rejected" && sameRound ? roundStore.jurors : judges.slice(0, 4).map((judge) => judge.judge_name || "");
+      const monitorJudges = sameRound && roundStore.roundInProgress
+        ? { jurors: roundStore.jurors, jurorIds: roundStore.jurorIds }
+        : resolveMonitorJudges(r, judges);
 
       roundStore.setCloudRound({
         eventId,
@@ -189,16 +193,7 @@
         sessionName: r.title || `Sesi ${r.round_number}`,
         startTime: r.start_time || "",
         endTime: r.end_time || "",
-        jurors: formattedJurors,
-        jurorIds: formattedJurors.map((name, index) => {
-          if (judgesResult.status === "rejected" && sameRound) return roundStore.jurorIds[index] ?? "";
-          if (!assigned.some(Boolean)) return String(judges?.[index]?.judge_user_id ?? "");
-          const normalized = name.trim().toLocaleLowerCase("id-ID").replace(/\s+/g, " ");
-          const matches = (judges ?? []).filter((judge) =>
-            normalized && String(judge.judge_name ?? "").trim().toLocaleLowerCase("id-ID").replace(/\s+/g, " ") === normalized,
-          );
-          return matches.length === 1 ? String(matches[0].judge_user_id ?? "") : "";
-        }),
+        ...monitorJudges,
         participants: partsResult.status === "rejected" && sameRound ? roundStore.participants : mappedParticipants,
       });
       roundsError = [
@@ -354,7 +349,7 @@
             <Users class="h-4 w-4 text-sky-400" />
             <div>
               <h2 class="text-xs font-extrabold uppercase tracking-wider text-foreground">
-                Monitoring Posisi & Waktu Rotasi Juri
+                Monitoring Posisi & Waktu Rotasi Juri Monitor
               </h2>
               <p class="text-[11px] text-muted-foreground">
                 Pantau zona aktif dan checklist otomatis setiap juri.
@@ -378,7 +373,7 @@
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-sky-500/20 font-mono text-[11px] font-black text-sky-400 border border-sky-500/30">
-                    J{idx + 1}
+                    M{idx + 1}
                   </span>
                   <span class="text-xs font-bold text-foreground truncate">{juri || "Belum ditetapkan"}</span>
                 </div>
@@ -408,7 +403,17 @@
               </div>
             </div>
           {:else}
-            <p class="col-span-full text-xs text-muted-foreground">{roundStore.roundId ? "Cloud belum menetapkan juri untuk ronde ini." : "Pilih ronde untuk melihat daftar juri."}</p>
+            <p class="col-span-full text-xs text-muted-foreground">
+              {#if selectingRound || (roundStore.roundId && loadingRounds)}
+                Memuat Juri Monitor…
+              {:else if !roundStore.roundId}
+                Pilih ronde untuk melihat Juri Monitor.
+              {:else if !cloudRounds.some((round) => round.id === roundStore.roundId)}
+                Data ronde dari Cloud belum tersedia.
+              {:else}
+                Juri Monitor belum ditetapkan untuk ronde ini.
+              {/if}
+            </p>
           {/each}
         </div>
       </section>

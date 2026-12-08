@@ -11,6 +11,7 @@ import {
   type ZoneId,
 } from "./model";
 import type { RoundRepository } from "./repository";
+import type { Row } from "$lib/shared/api";
 
 export function getRoundInterval(elapsed: number) {
   const second = Math.min(elapsed, ROUND_DURATION_SECONDS - 1);
@@ -55,12 +56,29 @@ export function getJudgeRotationSchedule(judgeIndex: number): JudgeZoneScheduleI
   });
 }
 
+function normalizeJudgeName(name: string) {
+  return name.trim().toLocaleLowerCase("id-ID").replace(/\s+/g, " ");
+}
+
+export function resolveMonitorJudges(round: Row, roster: Row[]) {
+  const jurors = [round.monitor_judge_1, round.monitor_judge_2, round.monitor_judge_3, round.monitor_judge_4]
+    .map((name) => String(name ?? "").trim());
+  if (!jurors.some(Boolean)) return { jurors: [], jurorIds: [] };
+
+  const jurorIds = jurors.map((name) => {
+    if (!name) return "";
+    const normalized = normalizeJudgeName(name);
+    const matches = roster.filter((judge) => normalizeJudgeName(String(judge.judge_name ?? "")) === normalized);
+    return matches.length === 1 ? String(matches[0].judge_user_id ?? "") : "";
+  });
+  return { jurors, jurorIds };
+}
+
 export function resolveJudgeIndex(jurorIds: string[], jurors: string[], userId: string, userName: string): number | null {
   const byID = jurorIds.flatMap((id, index) => (id && id === userId ? [index] : []));
   if (byID.length > 0) return byID.length === 1 ? byID[0] : null;
-  const normalize = (value: string) => value.trim().toLocaleLowerCase("id-ID").replace(/\s+/g, " ");
-  const name = normalize(userName);
-  const matches = jurors.flatMap((judge, index) => (name && normalize(judge) === name ? [index] : []));
+  const name = normalizeJudgeName(userName);
+  const matches = jurors.flatMap((judge, index) => (name && normalizeJudgeName(judge) === name ? [index] : []));
   return matches.length === 1 && !jurorIds[matches[0]] ? matches[0] : null;
 }
 
