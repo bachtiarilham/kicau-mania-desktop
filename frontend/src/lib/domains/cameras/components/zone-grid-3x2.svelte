@@ -223,6 +223,9 @@
     <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:p-3">
       {#if auth.role === "juri" && roundStore.judgeHasRoundAssignment}
         <RoundProgress />
+        {#if preparing && roundStore.judgeVideoNotice}
+          <p class="shrink-0 text-xs text-muted-foreground" role="status">{roundStore.judgeVideoNotice}</p>
+        {/if}
         {#if notice}
           <div role="status" class="mx-auto shrink-0 rounded-xl border border-primary/40 bg-card px-8 py-2 text-center text-xl font-bold text-primary shadow-lg">
             {notice}

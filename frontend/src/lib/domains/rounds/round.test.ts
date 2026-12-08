@@ -232,12 +232,14 @@ describe("official round timetable", () => {
       engine.playerStatus = { gantangan01: fresh, gantangan02: { ...fresh, displayed: 0, decoded: 10 } };
       await vi.advanceTimersByTimeAsync(1000);
       expect(call).toHaveBeenLastCalledWith("POST", "/api/v1/local/round/ready", { ...readyReport, ready: false });
+      expect(roundStore.judgeVideoNotice).toBe("Menunggu video · G02");
 
       engine.playerStatus.gantangan02 = fresh;
       call.mockResolvedValueOnce(preparing).mockResolvedValueOnce({ ...preparing, state: "RUNNING" });
       await vi.advanceTimersByTimeAsync(1000);
       expect(call).toHaveBeenLastCalledWith("POST", "/api/v1/local/round/ready", { ...readyReport, ready: true });
       expect(roundStore.judgeRoundActive).toBe(true);
+      expect(roundStore.judgeVideoNotice).toBe("");
       expect(roundStore.judgeZone).toBe("A");
       expect(roundStore.zoneRemainingSeconds).toBe(120);
     } finally {

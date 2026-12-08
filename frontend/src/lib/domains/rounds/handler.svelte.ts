@@ -57,7 +57,9 @@ class RoundStore {
   commandError = $state("");
   syncError = $state("");
   requiredJudges = $state<number[]>([]);
+  reportingJudges = $state<number[] | null>(null);
   readyJudges = $state<number[]>([]);
+  judgeVideoNotice = $state("");
 
   readonly totalDurationSeconds = ROUND_DURATION_SECONDS;
   interval = $derived(getRoundInterval(this.elapsedSeconds));
@@ -91,15 +93,20 @@ class RoundStore {
     ? { zone: this.nextJudgeZone, seconds: this.zoneRemainingSeconds }
     : null);
 
-  private judgeVideosReady(now: number) {
-    if (!engine.connected || !engine.channels.length || engine.overlay || !this.judgeZone) return false;
+  private pendingJudgeVideo(now: number): string {
+    if (!engine.connected) return engine.error || "Menghubungkan ke engine arena…";
+    if (!engine.channels.length) return "Daftar kamera arena masih kosong.";
+    if (engine.overlay || !this.judgeZone) return "Menyiapkan monitor juri…";
     const usedSlots = new Set(this.participants.map(({ gantanganNumber }) => gantanganNumber));
-    return cameraSlots(engine.channels).every((slot) => {
-      if (slot.zone !== this.judgeZone || (!slot.attached && !usedSlots.has(slot.number))) return true;
+    const waiting = cameraSlots(engine.channels).filter((slot) => {
+      if (slot.zone !== this.judgeZone || (!slot.attached && !usedSlots.has(slot.number))) return false;
       const status = engine.playerStatus[slot.id];
-      return slot.attached && status?.state === "PLAYING" && Number(status.displayed) > 0 &&
-        Number(status.observedAt) >= this.preparingSince && now - Number(status.observedAt) < 3500;
+      return !slot.attached || status?.state !== "PLAYING" || !(Number(status.displayed) > 0 &&
+        Number(status.observedAt) >= this.preparingSince && now - Number(status.observedAt) < 3500);
     });
+    if (!waiting.length) return "";
+    const slots = waiting.map(({ number, attached }) => `G${String(number).padStart(2, "0")}${attached ? "" : " (kamera belum terpasang)"}`);
+    return `Menunggu video · ${slots.join(", ")}`;
   }
 
   constructor() {
@@ -265,8 +272,9 @@ class RoundStore {
         const slot = this.judgeIndex;
         if (snapshot.state === "PREPARING" && slot !== null && this.judgeHasRoundAssignment) {
           const reportStarted = performance.now();
+          this.judgeVideoNotice = this.pendingJudgeVideo(reportStarted);
           const updated = await this.usecase.repo.reportJudgeReady({
-            runId: snapshot.runId, slot, ready: this.judgeVideosReady(reportStarted),
+            runId: snapshot.runId, slot, ready: !this.judgeVideoNotice,
           });
           if (!disposed && updated.runId === this.runId) {
             this.applyClock(updated, (performance.now() - reportStarted) / 2);
@@ -394,7 +402,9 @@ class RoundStore {
     this.state = "IDLE";
     this.elapsedSeconds = 0;
     this.requiredJudges = [];
+    this.reportingJudges = null;
     this.readyJudges = [];
+    this.judgeVideoNotice = "";
     this.commandError = "";
     this.runId = "";
   }
@@ -407,7 +417,9 @@ class RoundStore {
     }
     this.state = snapshot.state;
     this.requiredJudges = snapshot.requiredJudges ?? [];
+    this.reportingJudges = snapshot.reportingJudges ?? null;
     this.readyJudges = snapshot.readyJudges ?? [];
+    if (snapshot.state !== "PREPARING") this.judgeVideoNotice = "";
     const elapsedMs = Math.max(currentElapsed, snapshot.elapsedMs + (this.state === "RUNNING" ? transitMs : 0));
     this.anchor = performance.now() - elapsedMs;
     this.runId = snapshot.runId;

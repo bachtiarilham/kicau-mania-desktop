@@ -45,6 +45,7 @@ export type RoundSnapshot = Omit<RoundSelection, "participants"> & {
   elapsedMs: number;
   runId: string;
   requiredJudges?: number[];
+  reportingJudges?: number[];
   readyJudges?: number[];
 };
 

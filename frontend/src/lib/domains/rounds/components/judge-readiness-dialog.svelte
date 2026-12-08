@@ -38,7 +38,10 @@
               <Circle aria-hidden="true" class="size-4 shrink-0 text-amber-500" />
             {/if}
             <span class="min-w-0 flex-1 break-words">{roundStore.jurors[slot] || `Juri ${slot + 1}`}</span>
-            <span class="shrink-0 text-xs text-muted-foreground">{ready ? "Siap" : "Menunggu"}</span>
+            <span class="shrink-0 text-xs text-muted-foreground">
+              {ready ? "Siap" : roundStore.reportingJudges === null ? "Menunggu" :
+                roundStore.reportingJudges.includes(slot) ? "Menunggu video" : "Belum melapor"}
+            </span>
           </li>
         {/each}
       </ul>
