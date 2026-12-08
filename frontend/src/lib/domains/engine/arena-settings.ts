@@ -1,0 +1,34 @@
+export const arenaSettingsEndpoint = "/api/v1/setup/arena";
+
+export type CropPercent = {
+  width_percent: number;
+  height_percent: number;
+};
+
+export type ArenaCamera = {
+  id: string;
+  ip: string;
+  source: string;
+  gantangan_number?: number;
+  calibration?: CropPercent;
+};
+
+type PublicStream = {
+  channel_id: string;
+  host: string;
+  username: string;
+  password?: string;
+  has_password: boolean;
+};
+
+export type ArenaSettings = {
+  public_streams?: PublicStream[];
+  server_ip: string;
+  judge_ips: string[];
+  nvr_ip: string;
+  gateway: string;
+  channels: ArenaCamera[];
+  revision: string;
+  recordings_dir: string;
+  effective_recordings_dir: string;
+};

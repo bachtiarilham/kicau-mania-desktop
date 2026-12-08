@@ -13,21 +13,19 @@ import (
 )
 
 type mockPlayerDriver struct {
-	syncedWithZoom bool
-	zoomLevel      int
-	muted          bool
-	stopped        bool
-	hidden         bool
+	crop    playerModel.Crop
+	muted   bool
+	stopped bool
+	hidden  bool
 }
 
 func (m *mockPlayerDriver) Sync(id, source, header string, r playerModel.Rect) error { return nil }
-func (m *mockPlayerDriver) SyncWithZoom(id, source, header string, r playerModel.Rect, zoom int) error {
-	m.syncedWithZoom = true
-	m.zoomLevel = zoom
+func (m *mockPlayerDriver) SyncWithCrop(id, source, header string, r playerModel.Rect, crop playerModel.Crop) error {
+	m.crop = crop
 	return nil
 }
-func (m *mockPlayerDriver) Stop(id string)             { m.stopped = true }
-func (m *mockPlayerDriver) Hide()                     { m.hidden = true }
+func (m *mockPlayerDriver) Stop(id string) { m.stopped = true }
+func (m *mockPlayerDriver) Hide()          { m.hidden = true }
 func (m *mockPlayerDriver) Mute(id string, muted bool) error {
 	m.muted = muted
 	return nil
@@ -53,12 +51,12 @@ type mockConfig struct {
 	cfg configModel.Config
 }
 
-func (m *mockConfig) GetConfig() configModel.Config          { return m.cfg }
+func (m *mockConfig) GetConfig() configModel.Config           { return m.cfg }
 func (m *mockConfig) SaveConfig(cfg configModel.Config) error { return nil }
-func (m *mockConfig) GetRecordingsDir() string               { return "" }
-func (m *mockConfig) SetRecordingsDir(dir string) error      { return nil }
-func (m *mockConfig) OpenRecordingsFolder() error            { return nil }
-func (m *mockConfig) Preferences() string                    { return "" }
+func (m *mockConfig) GetRecordingsDir() string                { return "" }
+func (m *mockConfig) SetRecordingsDir(dir string) error       { return nil }
+func (m *mockConfig) OpenRecordingsFolder() error             { return nil }
+func (m *mockConfig) Preferences() string                     { return "" }
 
 func TestPlayerUsecase_ZoomValidation(t *testing.T) {
 	driver := &mockPlayerDriver{}
@@ -80,8 +78,15 @@ func TestPlayerUsecase_ZoomValidation(t *testing.T) {
 	if err := uc.SyncPlayerWithZoom(ctx, "cam01", r, 200); err != nil {
 		t.Fatalf("unexpected error for valid zoom: %v", err)
 	}
-	if !driver.syncedWithZoom || driver.zoomLevel != 200 {
-		t.Fatalf("driver was not synced with zoom 200: %v, level: %d", driver.syncedWithZoom, driver.zoomLevel)
+	if driver.crop != (playerModel.Crop{X: 0.5, Y: 0.5}) {
+		t.Fatalf("driver was not synced with zoom 200: %+v", driver.crop)
+	}
+	crop := playerModel.Crop{X: 0.5, Y: 0.75}
+	if err := uc.SyncPlayerWithCrop(ctx, "cam01", r, crop); err != nil || driver.crop != crop {
+		t.Fatalf("independent crop: got %+v, err %v", driver.crop, err)
+	}
+	if err := uc.SyncPlayerWithCrop(ctx, "cam01", r, playerModel.Crop{X: 0.5, Y: 1.1}); err == nil {
+		t.Fatal("expected crop extending outside the original frame to fail")
 	}
 
 	if err := uc.Mute("cam01", true); err != nil {

@@ -1,0 +1,333 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { GripVertical, Video } from "@lucide/svelte";
+  import { Button } from "$lib/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
+  import { arenaCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+  import {
+    arenaSettingsEndpoint as endpoint,
+    type ArenaCamera,
+    type ArenaSettings,
+    type CropPercent,
+  } from "$lib/domains/engine/arena-settings";
+  import { api, message } from "$lib/shared/api";
+
+  type Draft = Omit<ArenaCamera, "calibration"> & { zoom: Partial<CropPercent> };
+  type VideoTest = { pending?: boolean; ok?: boolean; text: string };
+
+  const zones = ["A", "B", "C", "D"];
+  const numbers = Array.from({ length: 24 }, (_, index) => index + 1);
+  const fields = [
+    ["width_percent", "Lebar (X) %"],
+    ["height_percent", "Tinggi (Y) %"],
+  ] as const;
+  const slotLabel = (number: number) => `G${String(number).padStart(2, "0")}`;
+  const fullFrame: CropPercent = { width_percent: 100, height_percent: 100 };
+  const blank = (id: string): Draft => ({ id, ip: "", source: "", zoom: { ...fullFrame } });
+  const draft = ({ calibration, ...camera }: ArenaCamera): Draft => ({
+    ...camera,
+    zoom: { ...(calibration ?? fullFrame) },
+  });
+
+  let settings = $state<ArenaSettings | null>(null);
+  let slots = $state<(Draft | undefined)[]>(Array(24));
+  let overview = $state<Draft>(blank(arenaCameraID));
+  let selected = $state<number>(0);
+  let dragging = $state<number | null>(null);
+  let dropTarget = $state<number | null>(null);
+  let tests = $state<Record<string, VideoTest>>({});
+  let loading = $state(false);
+  let saving = $state(false);
+  let error = $state("");
+  let notice = $state("");
+  let moveStatus = $state("");
+
+  const camera = $derived(selected === 0 ? overview : slots[selected - 1]);
+  const selectedLabel = $derived(selected === 0 ? "Kamera Umum Arena" : slotLabel(selected));
+
+  onMount(() => { void load(); });
+
+  async function load() {
+    loading = true;
+    error = "";
+    notice = "";
+    moveStatus = "";
+    try {
+      const next = await api.engine<ArenaSettings>("GET", endpoint);
+      slots = gantanganChannels(next.channels).map((channel) => channel && draft(channel));
+      const arena = next.channels.find((channel) => channel.id === arenaCameraID);
+      overview = arena ? draft(arena) : blank(arenaCameraID);
+      tests = {};
+      settings = next;
+      if (selected > 0 && !slots[selected - 1]) selected = 0;
+    } catch (failure) {
+      error = message(failure);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function select(number: number) {
+    if (number > 0 && !slots[number - 1]) {
+      slots[number - 1] = blank("camera-" + crypto.randomUUID());
+    }
+    selected = number;
+  }
+
+  function move(from: number, to: number) {
+    if (from === to) return;
+    const source = slots[from - 1];
+    if (!source?.source.trim()) return;
+    const destination = slots[to - 1];
+    slots[to - 1] = source;
+    slots[from - 1] = destination;
+    selected = to;
+    moveStatus = destination?.source.trim()
+      ? `${slotLabel(from)} dan ${slotLabel(to)} bertukar kamera.`
+      : `Kamera dipindahkan dari ${slotLabel(from)} ke ${slotLabel(to)}.`;
+  }
+
+  function startDrag(event: DragEvent, number: number) {
+    if (!event.dataTransfer || !slots[number - 1]?.source.trim()) return;
+    event.dataTransfer.setData("text/plain", slotLabel(number));
+    event.dataTransfer.effectAllowed = "move";
+    dragging = number;
+  }
+
+  function allowDrop(event: DragEvent, number: number) {
+    if (dragging === null || dragging === number) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    dropTarget = number;
+  }
+
+  function endDrag() {
+    dragging = null;
+    dropTarget = null;
+  }
+
+  function drop(event: DragEvent, number: number) {
+    if (dragging === null) return;
+    event.preventDefault();
+    move(dragging, number);
+    endDrag();
+  }
+
+  function updateIP(target: Draft, ip: string) {
+    if (target.ip === ip) return;
+    if (ip && target.source) {
+      try {
+        const source = new URL(target.source);
+        if (source.hostname === target.ip) {
+          source.hostname = ip;
+          source.username = "";
+          source.password = "";
+          target.source = source.toString();
+        }
+      } catch {}
+    }
+    target.ip = ip;
+    delete tests[target.id];
+  }
+
+  async function testCamera(target: Draft) {
+    if (tests[target.id]?.pending || !target.source.trim()) return;
+    tests[target.id] = { pending: true, text: "Memeriksa video…" };
+    const pending = tests[target.id];
+    try {
+      const result = await api.engine("POST", endpoint + "/test-camera", {
+        id: target.id, ip: target.ip.trim(), source: target.source.trim(),
+      });
+      const source = result?.via === "mediamtx" ? "MediaMTX" : result?.via === "direct" ? "Sumber RTSP" : "";
+      const resolution = result?.width && result?.height ? `${result.width} × ${result.height}` : "";
+      if (tests[target.id] === pending) {
+        tests[target.id] = { ok: true, text: [result?.video_codec?.toUpperCase() || "Video tersedia", resolution, source].filter(Boolean).join(" · ") };
+      }
+    } catch (failure) {
+      if (tests[target.id] === pending) tests[target.id] = { ok: false, text: message(failure) };
+    }
+  }
+
+  function validPercent(value: number | undefined): value is number {
+    return value !== undefined && value / 100 > 0 && value <= 100;
+  }
+
+  function validatedCalibration(target: Draft, number: number): CropPercent {
+    const { width_percent, height_percent } = target.zoom;
+    if (!validPercent(width_percent) || !validPercent(height_percent)) {
+      selected = number;
+      throw new Error(`${slotLabel(number)}: isi lebar dan tinggi dengan angka lebih dari 0 sampai 100%.`);
+    }
+    return { width_percent, height_percent };
+  }
+
+  async function save(event: SubmitEvent) {
+    event.preventDefault();
+    if (!settings || loading || saving) return;
+    saving = true;
+    error = "";
+    notice = "";
+    try {
+      const channels: ArenaCamera[] = [];
+      for (const [index, target] of slots.entries()) {
+        if (!target?.source.trim()) continue;
+        const number = index + 1;
+        channels.push({
+          id: target.id, ip: target.ip.trim(), source: target.source.trim(),
+          gantangan_number: number, calibration: validatedCalibration(target, number),
+        });
+      }
+      if (overview.source.trim()) {
+        channels.push({ id: overview.id, ip: overview.ip.trim(), source: overview.source.trim() });
+      }
+      if (settings.public_streams?.some((stream) => !channels.some((item) => item.id === stream.channel_id))) {
+        throw new Error("Lepas konfigurasi Siaran publik kamera di Pengaturan Arena → Umum sebelum mengosongkan URL RTSP-nya.");
+      }
+      await api.engine("POST", endpoint, {
+        revision: settings.revision,
+        server_ip: settings.server_ip,
+        judge_ips: $state.snapshot(settings.judge_ips),
+        nvr_ip: settings.nvr_ip,
+        channels,
+      });
+      await load();
+      if (!error) {
+        notice = "CCTV arena tersimpan. Mulai ulang Local App setelah ronde dan rekaman selesai untuk menerapkan perubahan.";
+      } else {
+        notice = "CCTV arena tersimpan. Muat ulang untuk mengambil konfigurasi terbaru.";
+      }
+    } catch (failure) {
+      error = message(failure);
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+<section aria-labelledby="arena-cctv-title" class="mx-auto w-full max-w-6xl space-y-4">
+  <h2 id="arena-cctv-title" class="text-lg font-bold">CCTV Arena</h2>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+  {#if loading && !settings}<p role="status">Memuat CCTV arena…</p>{/if}
+
+  {#if settings}
+    <form class="space-y-4" onsubmit={save} novalidate>
+      <fieldset disabled={loading || saving} class="space-y-4">
+        <section class="panel space-y-3" aria-label="Denah gantangan">
+          <p class="text-sm text-muted-foreground">Klik gantangan untuk mengatur kamera. Seret kamera ke gantangan lain untuk memindahkannya.</p>
+          <div class="overflow-x-auto">
+            <div class="grid min-w-[36rem] grid-cols-2 gap-0.5 overflow-hidden rounded-lg border border-border bg-border">
+              {#each zones as zone, index (zone)}
+                <section aria-label={`Zona ${zone}`} class="space-y-2 bg-card p-3">
+                  <h3 class="text-sm font-semibold">Zona {zone}</h3>
+                  <div class="grid grid-cols-3 gap-2">
+                    {#each numbers.slice(index * 6, (index + 1) * 6) as number (number)}
+                      {@const assigned = slots[number - 1]}
+                      {@const attached = !!assigned?.source.trim()}
+                      <button
+                        type="button"
+                        draggable={attached}
+                        aria-pressed={selected === number}
+                        onclick={() => select(number)}
+                        ondragstart={(event) => startDrag(event, number)}
+                        ondragover={(event) => allowDrop(event, number)}
+                        ondragleave={(event) => {
+                          if (dropTarget === number && (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget))) {
+                            dropTarget = null;
+                          }
+                        }}
+                        ondrop={(event) => drop(event, number)}
+                        ondragend={endDrag}
+                        class="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-background px-2 py-2 text-left text-xs hover:bg-muted aria-pressed:border-primary {attached ? 'cursor-grab' : ''} {dropTarget === number ? 'ring-2 ring-primary' : ''}"
+                      >
+                        <span class="flex w-full items-center justify-between gap-1 font-semibold">
+                          {slotLabel(number)}
+                          {#if attached}<GripVertical class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
+                        </span>
+                        <span class="w-full truncate text-[11px] text-muted-foreground">{attached ? assigned?.ip || "CCTV terpasang" : "Kosong"}</span>
+                      </button>
+                    {/each}
+                  </div>
+                </section>
+              {/each}
+            </div>
+          </div>
+          <p class="sr-only" role="status">{moveStatus}</p>
+          <Button type="button" variant={selected === 0 ? "default" : "outline"} onclick={() => select(0)}>
+            <Video class="size-4" /> Kamera Umum Arena
+          </Button>
+        </section>
+
+        {#if camera}
+          {@const current = camera}
+          <section class="panel space-y-4" aria-labelledby="camera-form-heading">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <h3 id="camera-form-heading" class="text-sm font-bold">{selectedLabel}</h3>
+              {#if selected && current.source.trim()}
+                <label class="field">
+                  Pindah ke gantangan
+                  <select
+                    class="h-9 rounded-md border border-border bg-background px-2 text-sm"
+                    onchange={(event) => {
+                      const destination = Number(event.currentTarget.value);
+                      if (destination) move(selected, destination);
+                      event.currentTarget.selectedIndex = 0;
+                    }}
+                  >
+                    <option value="">Pilih gantangan</option>
+                    {#each numbers.filter((number) => number !== selected) as number (number)}
+                      <option value={number}>{slotLabel(number)}{slots[number - 1]?.source.trim() ? " · Tukar kamera" : ""}</option>
+                    {/each}
+                  </select>
+                </label>
+              {/if}
+            </div>
+            <div class="grid gap-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,3fr)_auto] sm:items-end">
+              <label class="field">
+                IP kamera
+                <Input value={current.ip} placeholder="IP kamera" class="font-mono" oninput={(event) => updateIP(current, event.currentTarget.value)} />
+              </label>
+              <label class="field">
+                URL RTSP
+                <Input
+                  bind:value={current.source}
+                  placeholder="rtsp://alamat:554/path"
+                  autocomplete="off"
+                  spellcheck={false}
+                  class="font-mono"
+                  oninput={() => delete tests[current.id]}
+                />
+              </label>
+              <Button type="button" variant="outline" disabled={!current.source.trim() || tests[current.id]?.pending} onclick={() => testCamera(current)}>Tes Video</Button>
+            </div>
+            {#if tests[current.id]}
+              <p role="status" class="text-xs {tests[current.id].ok === false ? 'text-destructive' : 'text-muted-foreground'}">{tests[current.id].text}</p>
+            {/if}
+            <p class="text-xs text-muted-foreground">Kosongkan URL RTSP untuk melepas kamera.</p>
+            {#if selected}
+              <fieldset class="space-y-3 border-t border-border pt-3">
+                <legend class="text-sm font-semibold">Zoom tetap</legend>
+                <p class="text-xs text-muted-foreground">Persen menentukan bagian tengah video yang terlihat. 100% menampilkan seluruh bidang pada sumbu tersebut.</p>
+                <div class="grid max-w-lg gap-3 sm:grid-cols-2">
+                  {#each fields as [key, label] (key)}
+                    <label class="field">
+                      {label}
+                      <Input type="number" step="any" inputmode="decimal" required max={100} bind:value={current.zoom[key]} />
+                    </label>
+                  {/each}
+                </div>
+                <Button type="button" variant="outline" disabled={current.zoom.width_percent === 100 && current.zoom.height_percent === 100} onclick={() => (current.zoom = { ...fullFrame })}>Kembalikan ke bidang asli</Button>
+              </fieldset>
+            {/if}
+          </section>
+        {/if}
+      </fieldset>
+      <div class="flex flex-wrap gap-2">
+        <Button type="submit" disabled={loading || saving}>{saving ? "Menyimpan…" : "Simpan CCTV arena"}</Button>
+        <Button type="button" variant="outline" onclick={load} disabled={loading || saving}>Muat ulang</Button>
+      </div>
+    </form>
+  {:else if !loading}
+    <Button type="button" variant="outline" onclick={load}>Muat ulang</Button>
+  {/if}
+</section>

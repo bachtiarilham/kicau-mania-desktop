@@ -94,6 +94,10 @@ export function SyncPlayer(id: string, r: model$0.Rect): $CancellablePromise<voi
     return $Call.ByID(2130298418, id, r);
 }
 
+export function SyncPlayerWithCrop(id: string, r: model$0.Rect, x: number, y: number): $CancellablePromise<void> {
+    return $Call.ByID(2963416400, id, r, x, y);
+}
+
 export function UploadLiveAd(): $CancellablePromise<any> {
     return $Call.ByID(3669538446);
 }

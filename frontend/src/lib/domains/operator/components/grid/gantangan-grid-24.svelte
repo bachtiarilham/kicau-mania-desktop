@@ -6,20 +6,16 @@
     streams: CameraSlot[];
     selectedFilter: "all" | "A" | "B" | "C" | "D";
     audibleId: string | null;
-    zoomed: Record<string, number>;
     onToggleAudio: (id: string) => void;
     onSpotlight: (id: string) => void;
-    onZoomChange: (id: string, zoom: number) => void;
   }
 
   let {
     streams,
     selectedFilter,
     audibleId,
-    zoomed,
     onToggleAudio,
     onSpotlight,
-    onZoomChange,
   }: Props = $props();
 </script>
 
@@ -32,11 +28,9 @@
       <GantanganCard
         {stream}
         isAudible={audibleId === stream.id}
-        zoom={zoomed[stream.id] ?? 100}
         fitVertical={false}
         {onToggleAudio}
         {onSpotlight}
-        {onZoomChange}
       />
     {/each}
   </div>
@@ -50,11 +44,9 @@
       <GantanganCard
         {stream}
         isAudible={audibleId === stream.id}
-        zoom={zoomed[stream.id] ?? 100}
         fitVertical={true}
         {onToggleAudio}
         {onSpotlight}
-        {onZoomChange}
       />
     {/each}
   </div>

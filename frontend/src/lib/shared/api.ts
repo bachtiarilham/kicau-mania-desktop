@@ -31,6 +31,8 @@ export const api = {
   sessionID: () => call<string>("NewSessionID"),
   player: (id: string, rect: Row, zoom: number) =>
     call("SyncPlayerWithZoom", id, rect, zoom),
+  playerCrop: (id: string, rect: Row, x: number, y: number) =>
+    call("SyncPlayerWithCrop", id, rect, x, y),
   stopPlayer: (id: string) => call("StopPlayer", id),
   hidePlayers: () => call("HidePlayers"),
   mute: (id: string, muted: boolean) => call("Mute", id, muted),

@@ -4,34 +4,14 @@
   import { Input } from "$lib/components/ui/input";
   import { all, api, message, type Row } from "$lib/shared/api";
   import { engine } from "$lib/domains/engine/handler.svelte";
-  import { arenaCameraID, gantanganCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+  import { arenaCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+  import { arenaSettingsEndpoint as endpoint, type ArenaSettings } from "$lib/domains/engine/arena-settings";
 
-  type Camera = { id: string; ip: string; source: string };
   type Network = { ip: string; name: string };
-  type PublicStream = {
-    channel_id: string;
-    host: string;
-    username: string;
-    password?: string;
-    has_password: boolean;
-  };
-  type Settings = {
-    public_streams?: PublicStream[];
-    server_ip: string;
-    judge_ips: string[];
-    nvr_ip: string;
-    gateway: string;
-    channels: Camera[];
-    revision: string;
-    recordings_dir: string;
-    effective_recordings_dir: string;
-  };
 
-  const endpoint = "/api/v1/setup/arena";
-  let settings = $state<Settings | null>(null);
+  let settings = $state<ArenaSettings | null>(null);
   let networks = $state<Network[]>([]);
   let savedServerIP = $state("");
-  let cameras = $state<Camera[]>([]);
   let tests = $state<Record<string, { pending?: boolean; ok?: boolean; text: string }>>({});
   let loading = $state(false);
   let saving = $state(false);
@@ -74,23 +54,17 @@
     }
   }
 
-  const label = (index: number) => index === 24 ? "Kamera Umum Arena" : `G${String(index + 1).padStart(2, "0")}`;
-  const blank = (id: string): Camera => ({ id, ip: "", source: "" });
-
   async function load(clearNotice = true) {
     loading = true;
     error = "";
     if (clearNotice) notice = "";
     try {
       const bootstrap = await api.bootstrap();
-      const next = await api.engine<Settings>("GET", endpoint);
+      const next = await api.engine<ArenaSettings>("GET", endpoint);
       networks = Array.isArray(bootstrap.networks) ? bootstrap.networks : [];
       savedServerIP = next.server_ip;
       if (!networks.some(({ ip }) => ip === savedServerIP)) next.server_ip = "";
       next.judge_ips = Array.from({ length: 4 }, (_, index) => next.judge_ips[index] ?? "");
-      const gantangan = gantanganChannels(next.channels);
-      cameras = gantangan.map((camera, index) => camera ?? blank(gantanganCameraID(index + 1)));
-      cameras.push(next.channels.find((camera) => camera.id === arenaCameraID) ?? blank(arenaCameraID));
       settings = next;
     } catch (failure) {
       error = message(failure);
@@ -99,10 +73,16 @@
     }
   }
 
-  const availablePublicCameras = $derived(cameras.filter((camera) =>
+  const availablePublicCameras = $derived((settings?.channels ?? []).filter((camera) =>
     camera.id !== arenaCameraID && camera.source.trim() &&
     !settings?.public_streams?.some((stream) => stream.channel_id === camera.id)
   ));
+
+  const publicCameraSlots = $derived(gantanganChannels(settings?.channels ?? []));
+  function publicCameraLabel(id: string) {
+    const number = publicCameraSlots.findIndex((camera) => camera?.id === id) + 1;
+    return number ? `G${String(number).padStart(2, "0")} · ${id}` : id;
+  }
 
   function addPublicStream() {
     const camera = availablePublicCameras[0];
@@ -135,7 +115,6 @@
         })),
         judge_ips: settings.judge_ips.map((ip) => ip.trim()).filter(Boolean),
         nvr_ip: settings.nvr_ip.trim(),
-        channels: cameras.map(({ id, ip, source }) => ({ id, ip: ip.trim(), source: source.trim() })),
       });
       await load(false);
       notice = "Tersimpan. Mulai ulang Local App saat ronde dan rekaman sudah berhenti untuk menerapkan perubahan.";
@@ -143,20 +122,6 @@
       error = message(failure);
     } finally {
       saving = false;
-    }
-  }
-
-  async function testCamera(camera: Camera) {
-    if (tests[camera.id]?.pending || !camera.source.trim()) return;
-    tests[camera.id] = { pending: true, text: "Memeriksa video…" };
-    try {
-      const result = await api.engine("POST", endpoint + "/test-camera", {
-        id: camera.id, ip: camera.ip.trim(), source: camera.source.trim(),
-      });
-      const source = result?.via === "mediamtx" ? "MediaMTX" : result?.via === "direct" ? "Sumber RTSP" : "";
-      tests[camera.id] = { ok: true, text: [result?.video_codec?.toUpperCase() || "Video tersedia", result?.width && result?.height ? `${result.width} × ${result.height}` : "", source].filter(Boolean).join(" · ") };
-    } catch (failure) {
-      tests[camera.id] = { ok: false, text: message(failure) };
     }
   }
 
@@ -171,22 +136,6 @@
     }
   }
 
-  function updateCameraIP(camera: Camera, ip: string) {
-    if (camera.ip === ip) return;
-    if (ip && camera.source) {
-      try {
-        const source = new URL(camera.source);
-        if (source.hostname === camera.ip) {
-          source.hostname = ip;
-          source.username = "";
-          source.password = "";
-          camera.source = source.toString();
-        }
-      } catch {}
-    }
-    camera.ip = ip;
-    delete tests[camera.id];
-  }
 </script>
 
 <section aria-label="Pengaturan Arena" class="mx-auto w-full max-w-6xl space-y-4">
@@ -281,44 +230,6 @@
           <p class="text-xs text-muted-foreground">Isi hanya PC juri yang akan dipakai. IP ini memberi akses ke video dan status ronde melalui LAN.</p>
         </section>
 
-        <section class="panel space-y-3 xl:col-span-2">
-          <div>
-            <h2 class="text-sm font-bold">CCTV arena</h2>
-            <p class="text-xs text-muted-foreground">Isi URL RTSP untuk memasang kamera. Kosongkan URL untuk melepas kamera dari slot.</p>
-          </div>
-          <div class="divide-y divide-border">
-            <div class="hidden grid-cols-[7.5rem_10rem_minmax(0,1fr)_6.25rem] gap-x-3 pb-2 text-xs font-medium text-muted-foreground lg:grid" aria-hidden="true">
-              <span>Kamera</span>
-              <span>IP kamera</span>
-              <span>URL RTSP</span>
-            </div>
-            {#each cameras as camera, index (camera.id)}
-              <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2 lg:grid-cols-[7.5rem_10rem_minmax(0,1fr)_6.25rem]">
-                <span class="col-span-2 text-xs font-semibold lg:col-span-1">{label(index)}</span>
-                <Input
-                  aria-label={`IP ${label(index)}`}
-                  value={camera.ip}
-                  placeholder="IP kamera"
-                  class="col-span-2 font-mono text-sm lg:col-span-1"
-                  oninput={(event) => updateCameraIP(camera, event.currentTarget.value)}
-                />
-                <Input
-                  aria-label={`URL RTSP ${label(index)}`}
-                  bind:value={camera.source}
-                  placeholder="rtsp://alamat:554/path"
-                  class="font-mono text-sm"
-                  autocomplete="off"
-                  spellcheck={false}
-                  oninput={() => delete tests[camera.id]}
-                />
-                <Button type="button" variant="outline" class="h-9 w-full" disabled={!camera.source.trim() || tests[camera.id]?.pending} onclick={() => testCamera(camera)}>Tes Video</Button>
-                {#if tests[camera.id]}
-                  <p role="status" class="col-span-2 text-xs lg:col-start-3 {tests[camera.id].ok === false ? 'text-destructive' : 'text-muted-foreground'}">{tests[camera.id].text}</p>
-                {/if}
-              </div>
-            {/each}
-          </div>
-        </section>
       </fieldset>
       <fieldset class="panel space-y-3" disabled={saving || loading}>
         <legend class="text-sm font-bold">Penyimpanan Rekaman Asli</legend>
@@ -354,9 +265,9 @@
                   }}
                   class="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
                 >
-                  <option value={stream.channel_id}>{stream.channel_id}</option>
+                  <option value={stream.channel_id}>{publicCameraLabel(stream.channel_id)}</option>
                   {#each availablePublicCameras as camera (camera.id)}
-                    <option value={camera.id}>{camera.id}</option>
+                    <option value={camera.id}>{publicCameraLabel(camera.id)}</option>
                   {/each}
                 </select>
               </label>

@@ -45,6 +45,21 @@ describe("official round timetable", () => {
     expect(slots[23]).toMatchObject({ id: "gantangan24", zone: "D" });
     expect(slots.filter((slot) => slot.attached)).toHaveLength(2);
   });
+  it("uses saved placements for cameras moved between zones and keeps legacy slots", () => {
+    const slots = cameraSlots([
+      { id: "gantangan01", gantangan_number: 19 },
+      { id: "gantangan19", gantangan_number: 1 },
+      { id: "gantangan03" },
+      { id: "legacy-camera" },
+      { id: "arena-overview" },
+    ]);
+    expect(slots[0]).toMatchObject({ id: "gantangan19", zone: "A", number: 1 });
+    expect(slots[1]).toMatchObject({ id: "legacy-camera", zone: "A", number: 2 });
+    expect(slots[2]).toMatchObject({ id: "gantangan03", zone: "A", number: 3 });
+    expect(slots[18]).toMatchObject({ id: "gantangan01", zone: "D", number: 19 });
+    expect(slots.filter((slot) => slot.attached)).toHaveLength(4);
+  });
+
   it.each([
     [0, "ABCD", 120], [120, "BCDA", 240], [240, "CDAB", 360], [360, "DABC", 480],
     [480, "DABC", 510], [510, "ABCD", 540], [540, "BCDA", 570], [570, "CDAB", 600],

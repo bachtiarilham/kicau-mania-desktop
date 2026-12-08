@@ -14,6 +14,8 @@
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import ArenaSettings from "$lib/domains/engine/components/arena-settings.svelte";
+  import ArenaCCTVSettings from "$lib/domains/engine/components/arena-cctv-settings.svelte";
+
   import Recordings from "$lib/domains/recordings/components/recordings-page.svelte";
   import LoginPage from "$lib/domains/auth/components/login-page.svelte";
   import AdsPage from "$lib/domains/livestream/components/ads-page.svelte";
@@ -29,6 +31,7 @@
   import { roundStore } from "$lib/domains/rounds/handler.svelte";
 
   let tab = $state("operator");
+  let arenaPage = $state<"general" | "cctv">("general");
   let sidebarOpen = $state(true);
   let noticeDismissed = $state(false);
   let checkingCloudSession = $state(true);
@@ -295,7 +298,15 @@
         {:else if tab === "recordings"}
           <Recordings />
         {:else if tab === "arena-settings" && auth.role === "superadmin"}
-          <ArenaSettings />
+          <div class="mx-auto mb-4 flex w-full max-w-6xl gap-2" aria-label="Bagian Pengaturan Arena">
+            <button type="button" class="rounded-md px-3 py-2 text-sm aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" aria-current={arenaPage === "general" ? "page" : undefined} onclick={() => (arenaPage = "general")}>Umum</button>
+            <button type="button" class="rounded-md px-3 py-2 text-sm aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" aria-current={arenaPage === "cctv" ? "page" : undefined} onclick={() => (arenaPage = "cctv")}>CCTV Arena</button>
+          </div>
+          {#if arenaPage === "cctv"}
+            <ArenaCCTVSettings />
+          {:else}
+            <ArenaSettings />
+          {/if}
         {/if}
       </main>
     </div>

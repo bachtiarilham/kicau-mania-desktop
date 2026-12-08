@@ -15,7 +15,6 @@
   let spotlightId = $state<string | null>(null);
   let showArena = $state(false);
   let audibleId = $state<string | null>(null);
-  let zoomed = $state<Record<string, number>>({});
 
   const allStreams = $derived(cameraSlots(engine.channels));
   const arenaConfigured = $derived(engine.channels.some((channel) => channel.id === arenaCameraID));
@@ -116,19 +115,15 @@
     {:else if spotlightStream}
       <SpotlightView
         stream={spotlightStream}
-        zoom={zoomed[spotlightStream.id] ?? 100}
         onClose={() => (spotlightId = null)}
-        onZoomChange={(val) => (zoomed[spotlightStream.id] = val)}
       />
     {:else}
       <GantanganGrid24
         streams={filteredStreams}
         {selectedFilter}
         {audibleId}
-        {zoomed}
         onToggleAudio={toggleAudio}
         onSpotlight={(id) => (spotlightId = id)}
-        onZoomChange={(id, val) => (zoomed[id] = val)}
       />
     {/if}
   </main>

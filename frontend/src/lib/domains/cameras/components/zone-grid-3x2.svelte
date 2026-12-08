@@ -14,7 +14,6 @@
   import { Button } from "$lib/components/ui/button";
   import NativePlayer from "./native-player.svelte";
   import ParticipantLabel from "./participant-label.svelte";
-  import ZoomSlider from "./zoom-slider.svelte";
   import AudioMeter from "$lib/components/shared/audio-meter.svelte";
   import JuriRoundHud from "$lib/domains/rounds/components/juri-round-hud.svelte";
   import RoundProgress from "$lib/domains/rounds/components/round-progress.svelte";
@@ -45,7 +44,6 @@
 
   let focusId = $state<string | null>(null);
   let audibleId = $state<string | null>(null);
-  let zoomed = $state<Record<string, number>>({});
   let hudCollapsed = $state(false);
   const selectedZone = $derived(auth.role === "juri" ? roundStore.judgeZone : previewZone);
   const zoneWarning = $derived(roundStore.judgeZoneWarning);
@@ -249,9 +247,7 @@
           {#if focusedStream}
             <SpotlightView
               stream={focusedStream}
-              zoom={zoomed[focusedStream.id] ?? 100}
               onClose={() => (focusId = null)}
-              onZoomChange={(zoom) => (zoomed[focusedStream.id] = zoom)}
             />
           {:else}
             <div class="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -259,10 +255,8 @@
                 streams={allSlots}
                 selectedFilter="all"
                 {audibleId}
-                {zoomed}
                 onToggleAudio={toggleAudio}
                 onSpotlight={toggleFocus}
-                onZoomChange={(id, zoom) => (zoomed[id] = zoom)}
               />
             </div>
           {/if}
@@ -342,7 +336,6 @@
               {#if engine.connected && slot.attached}
                 <NativePlayer
                   id={slot.id}
-                  zoom={zoomed[slot.id] ?? 100}
                   visible={!focusId || focusId === slot.id}
                   class="h-full w-full"
                 />
@@ -353,12 +346,6 @@
 
             <!-- Bottom: Active Audio Meter with Live Waveform Graph -->
             <div class="shrink-0 bg-card pt-0.5">
-              {#if engine.connected && slot.attached}
-                <ZoomSlider
-                  value={zoomed[slot.id] ?? 100}
-                  onChange={(value) => (zoomed[slot.id] = value)}
-                />
-              {/if}
               <AudioMeter metric={engine.metrics[slot.id]} compact />
             </div>
           </article>

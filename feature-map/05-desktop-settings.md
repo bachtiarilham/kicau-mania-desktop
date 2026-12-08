@@ -6,7 +6,9 @@ Dokumen ini mendefinisikan peta interaksi untuk konfigurasi preferensi tampilan 
 
 Superadmin membuka **Pengaturan Arena** di desktop PC server untuk menghubungkan arena Cloud (**Hubungkan ke arena Cloud**), memilih IP LAN operator, mengisi hingga empat IP PC juri, dan mengatur IP NVR. IP router menampilkan gateway yang sedang dipakai Windows untuk IP server tersimpan. Menu dan operasi baca, simpan, serta tes koneksi memerlukan role global `SUPERADMIN` yang diberikan di Cloud.
 
-Daftar CCTV menyediakan 24 slot gantangan dan satu **Kamera Umum Arena**. **Tes NVR** memeriksa port RTSP 554. **Tes Video** memeriksa sumber RTSP tiap kamera. Kamera umum dapat dibuka dari layar Livestream operator.
+**Tes NVR** memeriksa port RTSP 554. Di tab **CCTV Arena**, seret kamera atau gunakan **Pindah ke gantangan** pada denah 6 × 4. Zona A–D masing-masing berisi enam gantangan. Klik gantangan untuk mengatur IP dan RTSP serta menjalankan **Tes Video**. Atur **Kamera Umum Arena** di bawah denah untuk membukanya dari layar Livestream operator.
+
+Zoom tetap memakai persentase lebar (X) dan tinggi (Y) bagian tengah video. Pada setiap sumbu, 100% memakai seluruh bidang. Tampilan live operator, juri, dan sorotan mengikuti konfigurasi ini.
 
 Simpan pengaturan untuk memperbarui `.env` Local App. Mulai ulang Local App saat ronde dan rekaman sudah berhenti. Di PC juri, atur alamat server melalui **Server → Ubah** di layar login.
 

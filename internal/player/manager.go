@@ -21,7 +21,7 @@ type pane struct {
 	bounds    model.Rect
 	hasBounds bool
 	ready     bool
-	zoom      int
+	crop      model.Crop
 }
 type Manager struct {
 	mu          sync.Mutex
@@ -37,17 +37,17 @@ func New(binary string, parent func() uintptr, emit func(model.PlayerStatus)) *M
 	return &Manager{panes: map[string]*pane{}, Parent: parent, Binary: binary, Emit: emit}
 }
 func (m *Manager) Sync(id, source, headers string, r model.Rect) error {
-	return m.SyncWithZoom(id, source, headers, r, 100)
+	return m.SyncWithCrop(id, source, headers, r, model.Crop{X: 1, Y: 1})
 }
 
-func (m *Manager) SyncWithZoom(id, source, headers string, r model.Rect, zoom int) error {
+func (m *Manager) SyncWithCrop(id, source, headers string, r model.Rect, crop model.Crop) error {
 	m.mu.Lock()
 	p := m.panes[id]
 	if p != nil && p.source != source {
 		delete(m.panes, id)
 		m.mu.Unlock()
 		p.close()
-		return m.SyncWithZoom(id, source, headers, r, zoom)
+		return m.SyncWithCrop(id, source, headers, r, crop)
 	}
 	if p == nil {
 		if len(m.panes) >= 24 {
@@ -59,10 +59,10 @@ func (m *Manager) SyncWithZoom(id, source, headers string, r model.Rect, zoom in
 	}
 	m.mu.Unlock()
 	p.mu.Lock()
-	if p.zoom != zoom {
-		p.zoom = zoom
+	if p.crop != crop {
+		p.crop = crop
 		if p.worker != nil {
-			p.worker.SetZoom(zoom)
+			p.worker.SetCrop(crop)
 		}
 	}
 	p.mu.Unlock()
@@ -138,7 +138,7 @@ func (m *Manager) SyncWithZoom(id, source, headers string, r model.Rect, zoom in
 				}
 				p.worker = w
 				if w != nil {
-					w.SetZoom(p.zoom)
+					w.SetCrop(p.crop)
 				}
 				p.mu.Unlock()
 				if w != nil {

@@ -21,6 +21,13 @@ func (d *Desktop) SyncPlayerWithZoom(id string, r playerModel.Rect, zoom int) er
 	return d.container.PlayerUC.SyncPlayerWithZoom(d.ctx, id, r, zoom)
 }
 
+func (d *Desktop) SyncPlayerWithCrop(id string, r playerModel.Rect, x, y float64) error {
+	if d.container.PlayerUC == nil {
+		return errors.New("Player belum siap")
+	}
+	return d.container.PlayerUC.SyncPlayerWithCrop(d.ctx, id, r, playerModel.Crop{X: x, Y: y})
+}
+
 func (d *Desktop) StopPlayer(id string) {
 	if d.container.PlayerUC != nil {
 		d.container.PlayerUC.StopPlayer(id)

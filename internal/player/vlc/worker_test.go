@@ -4,7 +4,9 @@ import (
 	"golang.org/x/sys/windows"
 	"kicau.desktop/cctv/internal/player/model"
 	native "kicau.desktop/cctv/internal/player/windows"
+	"net/url"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -20,6 +22,26 @@ func TestNativeRTSPEmbeddingAndCleanup(t *testing.T) {
 		t.Skip("Set KICAU_TEST_VLC and isolated KICAU_TEST_NVR_RTSP_URL")
 	}
 	testNativePlayback(t, binary, source, 3*time.Second, true)
+}
+
+func TestNativePatternCrop(t *testing.T) {
+	binary, fixture := os.Getenv("KICAU_TEST_VLC"), os.Getenv("KICAU_TEST_PATTERN")
+	if binary == "" || fixture == "" {
+		t.Skip("Set KICAU_TEST_VLC and KICAU_TEST_PATTERN to a patterned video file or RTSP URL")
+	}
+	source := fixture
+	if !strings.HasPrefix(fixture, "rtsp://") && !strings.HasPrefix(fixture, "rtsps://") {
+		video, err := filepath.Abs(fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source = (&url.URL{Scheme: "file", Path: "/" + filepath.ToSlash(video)}).String()
+	}
+	for _, name := range []string{"initial", "new worker"} {
+		t.Run(name, func(t *testing.T) {
+			testNativePlayback(t, binary, source, time.Second, true)
+		})
+	}
 }
 
 // Multiple real streams must advance concurrently, not just open successfully.
@@ -111,6 +133,10 @@ func testNativePlayback(t *testing.T, binary, source string, sample time.Duratio
 		t.Fatal(e)
 	}
 	defer worker.Close()
+	configuredCrop := model.Crop{X: 0.5, Y: 0.75}
+	if checkZoom {
+		worker.SetCrop(configuredCrop)
+	}
 	select {
 	case <-playing:
 		t.Logf("first advancing frame after %s (cache=%d ms)", time.Since(started).Round(time.Millisecond), cache)
@@ -132,13 +158,25 @@ func testNativePlayback(t *testing.T, binary, source string, sample time.Duratio
 		t.Fatal("VLC reached playback without a video output")
 	}
 	if checkZoom {
-		for _, percent := range []int{150, 300, 100} {
-			worker.SetZoom(percent)
-			worker.mu.Lock()
-			applied := worker.appliedZoom
-			worker.mu.Unlock()
-			if applied != percent {
-				t.Fatalf("VLC did not apply zoom %d%%, got %d%%", percent, applied)
+		for _, crop := range []model.Crop{configuredCrop, {X: 1, Y: 0.5}, {X: 1, Y: 1}} {
+			if crop != configuredCrop {
+				worker.SetCrop(crop)
+			}
+			before, _ := worker.Stats()
+			advanced := false
+			for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+				worker.mu.Lock()
+				applied := worker.appliedCrop
+				worker.mu.Unlock()
+				current, ok := worker.Stats()
+				if applied == crop && ok && current.DisplayedPictures > before.DisplayedPictures {
+					advanced = true
+					break
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			if !advanced {
+				t.Fatalf("VLC did not display a frame with crop %+v", crop)
 			}
 		}
 	}

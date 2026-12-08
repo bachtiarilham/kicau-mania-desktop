@@ -38,6 +38,13 @@ func (u *usecase) SyncPlayerWithZoom(ctx context.Context, id string, r model.Rec
 	if zoom < 100 || zoom > 300 {
 		return errors.New("Zoom harus antara 100% dan 300%")
 	}
+	return u.SyncPlayerWithCrop(ctx, id, r, model.CropFromZoom(zoom))
+}
+
+func (u *usecase) SyncPlayerWithCrop(ctx context.Context, id string, r model.Rect, crop model.Crop) error {
+	if !crop.Valid() {
+		return errors.New("Rasio bidang kamera harus lebih dari 0 dan maksimal 1")
+	}
 	if !player.ValidID(id) {
 		return errors.New("ID kamera tidak valid")
 	}
@@ -76,7 +83,7 @@ func (u *usecase) SyncPlayerWithZoom(ctx context.Context, id string, r model.Rec
 
 	cfg := u.config.GetConfig()
 	source := strings.TrimRight(cfg.RTSPBase, "/") + "/" + id
-	return u.driver.SyncWithZoom(id, source, "", r, zoom)
+	return u.driver.SyncWithCrop(id, source, "", r, crop)
 }
 
 func (u *usecase) StopPlayer(id string) {

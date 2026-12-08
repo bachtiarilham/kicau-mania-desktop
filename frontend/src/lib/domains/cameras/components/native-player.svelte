@@ -6,13 +6,11 @@
   let {
     id,
     recording = false,
-    zoom = 100,
     visible = true,
     class: className = "",
   }: {
     id: string;
     recording?: boolean;
-    zoom?: number;
     visible?: boolean;
     class?: string;
   } = $props();
@@ -24,6 +22,10 @@
   let requestFrame = 0;
   let sync: () => void = () => {};
   const covered = $derived(engine.overlay || engine.preparationOverlay);
+  const channel = $derived(engine.channels.find((item) => item.id === id));
+  const cropX = $derived(channel?.crop_x ?? 1);
+  const cropY = $derived(channel?.crop_y ?? 1);
+
   function update() {
     if (!element || disposed) return;
     if (busy) {
@@ -32,7 +34,7 @@
     }
     const rect = playerGeometry(element, visible && !covered);
     busy = true;
-    (recording ? api.playRecording(id, rect) : api.player(id, rect, zoom))
+    (recording ? api.playRecording(id, rect) : api.playerCrop(id, rect, cropX, cropY))
       .then(() => (error = ""))
       .catch((e) => (error = message(e)))
       .finally(() => {
@@ -69,7 +71,8 @@
   });
   $effect(() => {
     visible;
-    zoom;
+    cropX;
+    cropY;
     covered;
     sync();
   });

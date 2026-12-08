@@ -5,19 +5,30 @@ export function gantanganCameraID(number: number) {
   return `gantangan${String(number).padStart(2, "0")}`;
 }
 
-export function gantanganChannels<T extends { id?: string }>(channels: readonly T[]) {
+type PositionedCamera = { id?: string; gantangan_number?: number };
+
+export function gantanganChannels<T extends PositionedCamera>(channels: readonly T[]) {
   const slots: (T | undefined)[] = Array(24).fill(undefined);
   const legacy: T[] = [];
   for (const channel of channels) {
     if (!channel.id || channel.id === arenaCameraID) continue;
-    const match = /^gantangan(0[1-9]|1[0-9]|2[0-4])$/.exec(channel.id);
-    if (match) slots[Number(match[1]) - 1] = channel;
-    else legacy.push(channel);
+    const number = channel.gantangan_number ?? 0;
+    if (Number.isInteger(number) && number >= 1 && number <= 24 && !slots[number - 1]) {
+      slots[number - 1] = channel;
+    } else {
+      legacy.push(channel);
+    }
   }
-  return slots.map((channel) => channel ?? legacy.shift());
+  const remaining = legacy.filter((channel) => {
+    const match = /^gantangan(0[1-9]|1[0-9]|2[0-4])$/.exec(channel.id ?? "");
+    if (!match || slots[Number(match[1]) - 1]) return true;
+    slots[Number(match[1]) - 1] = channel;
+    return false;
+  });
+  return slots.map((channel) => channel ?? remaining.shift());
 }
 
-export function cameraSlots(channels: readonly { id?: string }[]) {
+export function cameraSlots(channels: readonly PositionedCamera[]) {
   const gantangan = gantanganChannels(channels);
   return zones.flatMap((zone, zoneIndex) =>
     Array.from({ length: 6 }, (_, index) => {
