@@ -42,6 +42,7 @@
   let progress = $state<Record<string, Row>>({});
   let progressPending = false;
   let copiedId = $state("");
+  let now = $state(Date.now());
 
   const uploadLabels: Record<string, string> = {
     WAITING_MAPPING: "Menunggu pemetaan",
@@ -187,11 +188,15 @@
   onMount(() => {
     arena = engine.pairing.arena_id || "";
     void load();
+    const clock = setInterval(() => (now = Date.now()), 1000);
     const timer = setInterval(() => {
       if (playing) void refreshProgress();
       else void load();
     }, 5000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(clock);
+      clearInterval(timer);
+    };
   });
 
   async function arenaChanged() {
@@ -397,6 +402,7 @@
     </thead>
     <tbody>
       {#each rows as r (r.id)}
+        {@const expired = isCloud && typeof r.expires_at === "string" && Date.parse(r.expires_at) <= now}
         {@const localStatus = isCloud ? "—" : r.state === "HELD" ? "Belum selesai" : r.state === "UNAVAILABLE" ? "Rekaman tidak tersedia" : r.state}
         <tr>
           <!-- Kolom Rekaman: Human Readable -->
@@ -480,7 +486,7 @@
                 </div>
               </div>
             {:else}
-              <span class="chip">{isCloud ? r.state : "—"}</span>
+              <span class="chip">{isCloud ? (expired ? "Kedaluwarsa" : r.state) : "—"}</span>
             {/if}
           </td>
 
@@ -491,7 +497,8 @@
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={busy || r.state !== "UPLOADED"}
+                  disabled={busy || expired || r.state !== "UPLOADED"}
+                  title={expired ? "Masa akses rekaman telah berakhir." : undefined}
                   onclick={() => download(r.id)}
                 >
                   <Download class="mr-1 h-3.5 w-3.5" /> Unduh
