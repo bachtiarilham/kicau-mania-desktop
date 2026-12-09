@@ -4,7 +4,9 @@
   import { GripVertical, Video } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import NativePlayer from "$lib/domains/cameras/components/native-player.svelte";
   import { arenaCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+  import { engine } from "$lib/domains/engine/handler.svelte";
   import {
     arenaSettingsEndpoint as endpoint,
     type ArenaCamera,
@@ -45,6 +47,7 @@
 
   const camera = $derived(selected === 0 ? overview : slots[selected - 1]);
   const selectedLabel = $derived(selected === 0 ? "Kamera Umum Arena" : slotLabel(selected));
+  const activeCamera = $derived(engine.channels.find(({ id }) => id === camera?.id));
 
   onMount(() => { void load(); });
 
@@ -151,6 +154,10 @@
 
   function validPercent(value: number | undefined): value is number {
     return value !== undefined && value / 100 > 0 && value <= 100;
+  }
+
+  function previewRatio(value: number | undefined, saved: number | undefined) {
+    return validPercent(value) ? value / 100 : saved ?? 1;
   }
 
   function validatedCalibration(target: Draft, number: number): CropPercent {
@@ -307,19 +314,50 @@
             {/if}
             <p class="text-xs text-muted-foreground">Kosongkan URL RTSP untuk melepas kamera.</p>
             {#if selected}
-              <fieldset class="space-y-3 border-t border-border pt-3">
-                <legend class="text-sm font-semibold">Zoom tetap</legend>
-                <p class="text-xs text-muted-foreground">Persen menentukan bagian tengah video yang terlihat. 100% menampilkan seluruh bidang pada sumbu tersebut.</p>
-                <div class="grid max-w-lg gap-3 sm:grid-cols-2">
+              <div class="grid gap-4 border-t border-border pt-3 lg:grid-cols-[minmax(14rem,2fr)_minmax(0,3fr)]">
+                <fieldset class="min-w-0 space-y-3">
+                  <legend class="text-sm font-semibold">Zoom tetap</legend>
+                  <p class="text-xs text-muted-foreground">Kurangi persentase untuk memperbesar bagian tengah. 100% menampilkan seluruh bidang.</p>
                   {#each fields as [key, label] (key)}
-                    <label class="field">
-                      {label}
-                      <Input type="number" step="any" inputmode="decimal" required max={100} bind:value={current.zoom[key]} />
-                    </label>
+                    <div class="field">
+                      <span>{label}</span>
+                      <div class="flex items-center gap-2">
+                        <input
+                          type="range"
+                          min="1"
+                          max="100"
+                          step="any"
+                          aria-label={label + " penggeser"}
+                          class="min-w-0 flex-1 accent-primary"
+                          value={validPercent(current.zoom[key]) ? current.zoom[key] : 100}
+                          oninput={(event) => (current.zoom[key] = event.currentTarget.valueAsNumber)}
+                        />
+                        <Input class="w-24" aria-label={label} type="number" step="any" inputmode="decimal" required max={100} bind:value={current.zoom[key]} />
+                      </div>
+                    </div>
                   {/each}
-                </div>
-                <Button type="button" variant="outline" disabled={current.zoom.width_percent === 100 && current.zoom.height_percent === 100} onclick={() => (current.zoom = { ...fullFrame })}>Kembalikan ke bidang asli</Button>
-              </fieldset>
+                  <Button type="button" variant="outline" disabled={current.zoom.width_percent === 100 && current.zoom.height_percent === 100} onclick={() => (current.zoom = { ...fullFrame })}>Kembalikan ke bidang asli</Button>
+                </fieldset>
+                <section class="min-w-0 space-y-2" aria-label="Pratinjau zoom">
+                  <h3 class="text-sm font-semibold">Live {selectedLabel}</h3>
+                  {#if activeCamera && current.source.trim()}
+                    {#key current.id}
+                      <NativePlayer
+                        id={current.id}
+                        previewCrop={{
+                          x: previewRatio(current.zoom.width_percent, activeCamera.crop_x),
+                          y: previewRatio(current.zoom.height_percent, activeCamera.crop_y),
+                        }}
+                      />
+                    {/key}
+                    <p class="text-xs text-muted-foreground">Pratinjau memakai sumber kamera yang aktif.</p>
+                  {:else}
+                    <div class="grid aspect-video place-items-center rounded-md bg-muted p-4 text-center text-sm text-muted-foreground">
+                      Pratinjau tersedia setelah konfigurasi kamera aktif.
+                    </div>
+                  {/if}
+                </section>
+              </div>
             {/if}
           </section>
         {/if}

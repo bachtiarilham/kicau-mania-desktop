@@ -14,6 +14,8 @@ import (
 
 type mockPlayerDriver struct {
 	crop    playerModel.Crop
+	id      string
+	source  string
 	muted   bool
 	stopped bool
 	hidden  bool
@@ -22,6 +24,8 @@ type mockPlayerDriver struct {
 func (m *mockPlayerDriver) Sync(id, source, header string, r playerModel.Rect) error { return nil }
 func (m *mockPlayerDriver) SyncWithCrop(id, source, header string, r playerModel.Rect, crop playerModel.Crop) error {
 	m.crop = crop
+	m.id = id
+	m.source = source
 	return nil
 }
 func (m *mockPlayerDriver) Stop(id string) { m.stopped = true }
@@ -87,6 +91,10 @@ func TestPlayerUsecase_ZoomValidation(t *testing.T) {
 	}
 	if err := uc.SyncPlayerWithCrop(ctx, "cam01", r, playerModel.Crop{X: 0.5, Y: 1.1}); err == nil {
 		t.Fatal("expected crop extending outside the original frame to fail")
+	}
+	if err := uc.SyncPlayerWithCrop(ctx, "arena-preview:cam01", r, crop); err != nil ||
+		driver.id != "arena-preview:cam01" || driver.source != "rtsp://127.0.0.1:8554/cam01" || driver.crop != crop {
+		t.Fatalf("preview must have its own player and use the original camera stream: %v", err)
 	}
 
 	if err := uc.Mute("cam01", true); err != nil {

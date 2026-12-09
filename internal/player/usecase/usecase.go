@@ -45,7 +45,8 @@ func (u *usecase) SyncPlayerWithCrop(ctx context.Context, id string, r model.Rec
 	if !crop.Valid() {
 		return errors.New("Rasio bidang kamera harus lebih dari 0 dan maksimal 1")
 	}
-	if !player.ValidID(id) {
+	channelID, _ := strings.CutPrefix(id, "arena-preview:")
+	if !player.ValidID(channelID) {
 		return errors.New("ID kamera tidak valid")
 	}
 
@@ -68,10 +69,10 @@ func (u *usecase) SyncPlayerWithCrop(ctx context.Context, id string, r model.Rec
 		}
 	}
 
-	if id != "arena-overview" && (session.State == "RUNNING" || session.State == "DEGRADED") && len(session.Channels) > 0 {
+	if channelID != "arena-overview" && (session.State == "RUNNING" || session.State == "DEGRADED") && len(session.Channels) > 0 {
 		found := false
 		for _, v := range session.Channels {
-			if v == id {
+			if v == channelID {
 				found = true
 				break
 			}
@@ -82,7 +83,7 @@ func (u *usecase) SyncPlayerWithCrop(ctx context.Context, id string, r model.Rec
 	}
 
 	cfg := u.config.GetConfig()
-	source := strings.TrimRight(cfg.RTSPBase, "/") + "/" + id
+	source := strings.TrimRight(cfg.RTSPBase, "/") + "/" + channelID
 	return u.driver.SyncWithCrop(id, source, "", r, crop)
 }
 

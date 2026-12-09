@@ -7,11 +7,13 @@
     id,
     recording = false,
     visible = true,
+    previewCrop,
     class: className = "",
   }: {
     id: string;
     recording?: boolean;
     visible?: boolean;
+    previewCrop?: { x: number; y: number };
     class?: string;
   } = $props();
   let element: HTMLDivElement;
@@ -23,8 +25,10 @@
   let sync: () => void = () => {};
   const covered = $derived(engine.overlay || engine.preparationOverlay);
   const channel = $derived(engine.channels.find((item) => item.id === id));
-  const cropX = $derived(channel?.crop_x ?? 1);
-  const cropY = $derived(channel?.crop_y ?? 1);
+  const cropX = $derived(previewCrop?.x ?? channel?.crop_x ?? 1);
+  const cropY = $derived(previewCrop?.y ?? channel?.crop_y ?? 1);
+  const playerID = $derived(recording ? "recording-" + id : previewCrop ? "arena-preview:" + id : id);
+  const status = $derived(engine.playerStatus[previewCrop ? playerID : id]);
 
   function update() {
     if (!element || disposed) return;
@@ -34,13 +38,14 @@
     }
     const rect = playerGeometry(element, visible && !covered);
     busy = true;
-    (recording ? api.playRecording(id, rect) : api.playerCrop(id, rect, cropX, cropY))
+    const activeID = playerID;
+    (recording ? api.playRecording(id, rect) : api.playerCrop(activeID, rect, cropX, cropY))
       .then(() => (error = ""))
       .catch((e) => (error = message(e)))
       .finally(() => {
         busy = false;
         if (disposed) {
-          void api.stopPlayer(recording ? "recording-" + id : id);
+          void api.stopPlayer(activeID);
         } else if (pending) {
           pending = false;
           sync();
@@ -66,7 +71,7 @@
       resize.disconnect();
       window.removeEventListener("resize", sync);
       window.removeEventListener("scroll", sync, true);
-      void api.stopPlayer(recording ? "recording-" + id : id);
+      void api.stopPlayer(playerID);
     };
   });
   $effect(() => {
@@ -87,8 +92,8 @@
   >
     <span
       >{error ||
-        engine.playerStatus[id]?.message ||
-        engine.playerStatus[id]?.state ||
+        status?.message ||
+        status?.state ||
         "Menghubungkan RTSP…"}</span
     ><span class="font-mono text-[9px] text-muted-foreground"
       >NATIVE PLAYER · RTSP/TCP</span
