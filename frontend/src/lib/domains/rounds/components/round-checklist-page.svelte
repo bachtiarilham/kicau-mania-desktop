@@ -120,7 +120,7 @@
       const selected = cloudRounds.find((row) => row.id === roundStore.roundId);
       if (selected) await loadRoundIntoWorkspace(selected);
       if (request === requestVersion && clock) {
-        roundsError = [roundsError, "Waktu arena gagal dimuat · " + clock].filter(Boolean).join(" · ");
+        roundsError = [roundsError, "Waktu arena gagal dimuat Â· " + clock].filter(Boolean).join(" Â· ");
       }
     } catch (err) {
       if (request === requestVersion) roundsError = message(err);
@@ -174,7 +174,7 @@
           registrantName: p.registrant_name || "",
           registrantPhone: p.registrant_phone || "",
           channelId: channels[num - 1]?.id,
-          uploadEligible: p.status === "CONFIRMED" && p.payment_status === "VERIFIED",
+          uploadEligible: p.status === "CONFIRMED" || p.status === "DISQUALIFIED",
         };
       });
 
@@ -197,9 +197,9 @@
         participants: partsResult.status === "rejected" && sameRound ? roundStore.participants : mappedParticipants,
       });
       roundsError = [
-        partsResult.status === "rejected" ? "Data peserta gagal dimuat · " + message(partsResult.reason) : "",
-        judgesResult.status === "rejected" ? "Data juri gagal dimuat · " + message(judgesResult.reason) : "",
-      ].filter(Boolean).join(" · ");
+        partsResult.status === "rejected" ? "Data peserta gagal dimuat Â· " + message(partsResult.reason) : "",
+        judgesResult.status === "rejected" ? "Data juri gagal dimuat Â· " + message(judgesResult.reason) : "",
+      ].filter(Boolean).join(" Â· ");
     } catch (err) {
       if (request === requestVersion) roundsError = message(err);
     } finally {
@@ -296,7 +296,7 @@
         <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
           {#if cloudRounds.length === 0}
             <div class="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-              {loadingRounds ? "Memuat daftar ronde…" : roundStore.eventId ? "Belum ada ronde untuk event terpilih." : "Pilih event cloud terlebih dahulu."}
+              {loadingRounds ? "Memuat daftar rondeâ€¦" : roundStore.eventId ? "Belum ada ronde untuk event terpilih." : "Pilih event cloud terlebih dahulu."}
             </div>
           {:else}
             {#each cloudRounds as r}
@@ -327,11 +327,11 @@
                   </div>
                   <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
                     <span>{r.event_title || "Event"}</span>
-                    <span>·</span>
+                    <span>Â·</span>
                     <span class="text-amber-400 font-semibold">{r.bird_species_name || "Burung"}</span>
                     {#if r.start_time}
-                      <span>·</span>
-                      <span class="font-mono">{r.start_time} – {r.end_time || "-"}</span>
+                      <span>Â·</span>
+                      <span class="font-mono">{r.start_time} â€“ {r.end_time || "-"}</span>
                     {/if}
                   </div>
                   </div>
@@ -360,7 +360,7 @@
             <Clock class="h-3.5 w-3.5 text-amber-400" />
             <span>{roundStore.state === "IDLE" ? "Jadwal rotasi" : roundStore.intervalLabel}</span>
             {#if roundStore.judgeRoundActive}
-              <span title="Sisa waktu tahap ini">· {roundStore.rotationRemainingSeconds}s</span>
+              <span title="Sisa waktu tahap ini">Â· {roundStore.rotationRemainingSeconds}s</span>
             {/if}
           </div>
         </div>
@@ -378,7 +378,7 @@
                   <span class="text-xs font-bold text-foreground truncate">{juri || "Belum ditetapkan"}</span>
                 </div>
                 <span class="shrink-0 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 font-mono text-[10px] font-extrabold text-emerald-400">
-                  {roundStore.judgeRoundActive ? "Aktif · Zona" : "Zona"} {currentZone}
+                  {roundStore.judgeRoundActive ? "Aktif Â· Zona" : "Zona"} {currentZone}
                 </span>
               </div>
 
@@ -405,7 +405,7 @@
           {:else}
             <p class="col-span-full text-xs text-muted-foreground">
               {#if selectingRound || (roundStore.roundId && loadingRounds)}
-                Memuat Juri Monitor…
+                Memuat Juri Monitorâ€¦
               {:else if !roundStore.roundId}
                 Pilih ronde untuk melihat Juri Monitor.
               {:else if !cloudRounds.some((round) => round.id === roundStore.roundId)}
@@ -534,7 +534,7 @@
                     {/if}
                   </td>
                   <td class="px-3 py-2 text-foreground">
-                    {row.participant?.ownerName || "—"}
+                    {row.participant?.ownerName || "â€”"}
                     {#if row.participant?.registrantName}
                       <div class="text-xs text-muted-foreground">Peserta: {row.participant.registrantName}</div>
                     {/if}
@@ -546,7 +546,7 @@
                         {row.participant.ownerPhone}
                       </span>
                     {:else}
-                      <span class="text-muted-foreground">—</span>
+                      <span class="text-muted-foreground">â€”</span>
                     {/if}
                     {#if row.participant?.registrantPhone}
                       <div class="text-xs text-muted-foreground">{row.participant.registrantPhone}</div>
@@ -568,21 +568,21 @@
               {/each}
               {#each unassignedParticipants as participant (participant.registrationId)}
                 <tr>
-                  <td class="px-3 py-2 text-center">—</td>
+                  <td class="px-3 py-2 text-center">â€”</td>
                   <td class="px-3 py-2 text-muted-foreground">Belum ditetapkan</td>
-                  <td class="px-3 py-2">—</td>
+                  <td class="px-3 py-2">â€”</td>
                   <td class="px-3 py-2">
-                    <div class="font-bold">{participant.birdName || "—"}</div>
+                    <div class="font-bold">{participant.birdName || "â€”"}</div>
                     {#if participant.birdCode}<div class="font-mono text-muted-foreground">{participant.birdCode}</div>{/if}
                   </td>
                   <td class="px-3 py-2">
-                    {participant.ownerName || "—"}
+                    {participant.ownerName || "â€”"}
                     {#if participant.registrantName}
                       <div class="text-xs text-muted-foreground">Peserta: {participant.registrantName}</div>
                     {/if}
                   </td>
                   <td class="px-3 py-2 font-mono">
-                    {participant.ownerPhone || "—"}
+                    {participant.ownerPhone || "â€”"}
                     {#if participant.registrantPhone}
                       <div class="text-xs text-muted-foreground">{participant.registrantPhone}</div>
                     {/if}
