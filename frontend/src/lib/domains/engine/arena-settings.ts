@@ -29,6 +29,9 @@ export type ArenaSettings = {
   gateway: string;
   channels: ArenaCamera[];
   revision: string;
+  active_revision?: string;
+  apply_state?: "ACTIVE" | "PENDING" | "APPLYING" | "FAILED";
+  apply_error?: string;
   recordings_dir: string;
   effective_recordings_dir: string;
 };

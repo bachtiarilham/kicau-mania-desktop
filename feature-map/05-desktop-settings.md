@@ -12,7 +12,7 @@ Zoom tetap memakai persentase lebar (X) dan tinggi (Y) bagian tengah video. Pada
 
 Di tab **Siaran Publik**, superadmin dapat melihat cara menyiarkan ronde dan membuka pengaturan lanjutan untuk relay RTMPS manual per kamera. Operator mengaktifkan **Siaran web** dari layar Live Streaming 24 Gantangan. Akses publikasi siaran web disediakan otomatis oleh Cloud.
 
-Simpan pengaturan untuk memperbarui `.env` Local App. Mulai ulang Local App saat ronde dan rekaman sudah berhenti. Di PC juri, atur alamat server melalui **Server → Ubah** di layar login.
+Simpan pengaturan untuk menerapkan perubahan secara otomatis saat arena kosong. Jika ronde, rekaman, atau relay masih aktif, desktop menampilkan status menunggu sampai perubahan dapat diterapkan. Di PC juri, atur alamat server melalui **Server → Ubah** di layar login.
 
 ---
 

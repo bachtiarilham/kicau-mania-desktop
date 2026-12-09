@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArenaApplyStatus from "./arena-apply-status.svelte";
   import { onMount } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -118,7 +119,7 @@
         nvr_ip: settings.nvr_ip.trim(),
       });
       await load(false);
-      notice = "Tersimpan. Mulai ulang Local App saat ronde dan rekaman sudah berhenti untuk menerapkan perubahan.";
+      notice = "Pengaturan arena tersimpan.";
     } catch (failure) {
       error = message(failure);
     } finally {
@@ -255,7 +256,7 @@
           Folder rekaman Local App
           <Input bind:value={settings.recordings_dir} placeholder={settings.effective_recordings_dir} />
         </label>
-        <p class="text-xs text-muted-foreground">Folder aktif {settings.effective_recordings_dir}. Perubahan berlaku setelah Local App dimulai ulang.</p>
+        <ArenaApplyStatus {settings} showFolder />
         <Button type="button" variant="outline" onclick={async () => {
           if (!settings) return;
           try {

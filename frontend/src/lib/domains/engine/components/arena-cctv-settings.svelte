@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArenaApplyStatus from "./arena-apply-status.svelte";
   import { onMount } from "svelte";
   import { GripVertical, Video } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
@@ -192,7 +193,7 @@
       });
       await load();
       if (!error) {
-        notice = "CCTV arena tersimpan. Mulai ulang Local App setelah ronde dan rekaman selesai untuk menerapkan perubahan.";
+        notice = "CCTV arena tersimpan.";
       } else {
         notice = "CCTV arena tersimpan. Muat ulang untuk mengambil konfigurasi terbaru.";
       }
@@ -211,6 +212,7 @@
   {#if loading && !settings}<p role="status">Memuat CCTV arena…</p>{/if}
 
   {#if settings}
+    <ArenaApplyStatus {settings} />
     <form class="space-y-4" onsubmit={save} novalidate>
       <fieldset disabled={loading || saving} class="space-y-4">
         <section class="panel space-y-3" aria-label="Denah gantangan">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArenaApplyStatus from "./arena-apply-status.svelte";
   import { onMount } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -106,6 +107,7 @@
       {#if notice}<p class="notice" role="status">{notice}</p>{/if}
       {#if loading}<p role="status">Memuat pengaturan relay…</p>{/if}
       {#if settings}
+        <ArenaApplyStatus {settings} />
         <form class="space-y-3" onsubmit={save}>
           <fieldset class="space-y-3" disabled={saving || loading}>
             {#if settings.public_streams}
@@ -155,7 +157,6 @@
               <Button type="button" variant="outline" disabled={availablePublicCameras.length === 0} onclick={addPublicStream}>
                 Tambah kamera siaran
               </Button>
-              <p class="text-xs text-muted-foreground">Simpan relay manual, lalu mulai ulang Local App setelah ronde dan rekaman selesai.</p>
             {:else}
               <p class="text-xs text-muted-foreground">Versi Local App ini belum mendukung pengaturan relay manual.</p>
             {/if}
