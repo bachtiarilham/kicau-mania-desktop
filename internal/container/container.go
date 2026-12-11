@@ -50,9 +50,15 @@ func New() (*Container, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg := configRepo.Default()
+	defaults := configRepo.Default()
+	cfg := defaults
 	if err := s.Load("desktop.json", &cfg, false); err != nil && !os.IsNotExist(err) {
 		return nil, errors.New("Pengaturan desktop tidak dapat dibaca; periksa desktop.json pada LocalAppData")
+	}
+	exe, _ := os.Executable()
+	programDir := filepath.Dir(exe)
+	if _, err := os.Stat(filepath.Join(programDir, "installed-runtime")); err == nil || cfg.VLC == "" {
+		cfg.VLC = defaults.VLC
 	}
 	if err = configRepo.Validate(cfg); err != nil {
 		return nil, err
@@ -79,8 +85,7 @@ func New() (*Container, error) {
 		Ctx:         ctx,
 		Cancel:      cancel,
 	}
-	exe, _ := os.Executable()
-	go c.Startup.Run(ctx, cfg, s.Dir, filepath.Join(filepath.Dir(exe), "local-app"))
+	go c.Startup.Run(ctx, cfg, s.Dir, filepath.Join(programDir, "local-app"))
 	return c, nil
 }
 

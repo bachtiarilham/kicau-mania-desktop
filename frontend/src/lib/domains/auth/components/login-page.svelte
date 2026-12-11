@@ -28,7 +28,7 @@
   let currentCloudUrl = $state("https://dev.megaallstararena.com/api/v1");
   let engineMode = $state<"connect" | "local">("connect");
   let engineDirectory = $state("");
-  let engineStatus = $state<{state:string; message:string; log?:string}>();
+  let engineStatus = $state<{state:string; message:string; log?:string; network?:string}>();
   let localUrl = $state("");
   let rtspBase = $state("");
   let savingUrl = $state(false);
@@ -267,6 +267,9 @@
 
         {#if engineStatus?.message}
           <p class="mt-2 text-xs text-muted-foreground" role="status">{engineStatus.message}</p>
+          {#if engineStatus.network}
+            <p class="mt-1 text-xs text-muted-foreground">{engineStatus.network}</p>
+          {/if}
           {#if engineStatus.state === "failed" && engineStatus.log}
             <p class="mt-1 break-all text-xs text-muted-foreground">Log startup {engineStatus.log}</p>
           {/if}

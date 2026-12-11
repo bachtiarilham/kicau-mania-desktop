@@ -133,17 +133,21 @@ Lihat [arsitektur](docs/architecture.md), [kontrak media Cloud](docs/cloud-media
 - **`04-recordings-and-whatsapp.md`**: Manajemen arsip video dan sharing WhatsApp.
 - **`05-desktop-settings.md`**: Preferensi penyimpanan lokal dan integrasi local-app.
 
-## Pilih cara desktop terhubung ke Local App
+## Pemasangan di PC cabang
 
-Pada layar masuk, buka pengaturan server. Pilih mode satu kali dan simpan. Buka ulang desktop agar perubahan mode dan alamat berlaku.
+Jalankan KicauMania-Setup versi Windows x64 dan pilih peran PC. Installer membuat shortcut Kicau Mania di Start Menu untuk akun Windows yang menjalankannya.
 
-- **Hubungkan ke Local App di jaringan**. Pakai ZIP Desktop untuk PC juri dan PC lain yang menggunakan server arena. Isi alamat API arena dan RTSP server. Instalasi lama memakai mode ini dengan alamat tersimpan.
-- **Jalankan Local App di PC ini**. Pakai ZIP Desktop + Local App di PC arena. Gunakan alamat loopback dan port yang cocok dengan konfigurasi engine. Biarkan folder kosong untuk setup baru di %LOCALAPPDATA%/KicauManiaCCTV/LocalApp. Pilih folder lama yang berisi .env dan local-server.exe (boleh di subfolder bin) untuk memakai kamera, pairing, dan media yang tersimpan. Desktop dapat memakai Local App yang sudah aktif di alamat itu.
+- **Server Arena** memasang Desktop dan Local App. Untuk konfigurasi baru, biarkan folder Local App lama kosong. Untuk arena lama, pilih folder dengan file .env dan local-server.exe, yang juga bisa berada di subfolder bin. Desktop memakai kamera, pairing, serta rekaman di folder itu.
+- **PC Juri** memasang Desktop. Masukkan IP Server Arena. Port bawaan API 8090 dan RTSP 8554 bisa diubah pada pengaturan lanjutan.
 
-Status koneksi dan kegagalan startup tampil di layar masuk. Pada mode lokal, log startup ada di logs/desktop-startup.log di folder engine. Local App terus berjalan setelah desktop ditutup.
+Pada Server Arena, gunakan Pengaturan Arena untuk memilih IP server dan mendaftarkan IP juri. Status koneksi dan pemeriksaan port jaringan tersedia pada layar masuk. Local App tetap berjalan setelah desktop ditutup. Jika koneksi dari PC juri gagal meskipun alamatnya benar, minta IT cabang memeriksa akses firewall.
 
-Untuk membuat kedua ZIP, siapkan paket portable Local App dengan skrip local-app/scripts/package-portable.ps1 di repo Go, lalu jalankan:
+Jalankan Setup versi baru untuk upgrade. Setup mempertahankan mode dan konfigurasi yang tersimpan. Proses Local App yang sedang berjalan dapat digunakan sampai startup berikutnya. Uninstall mempertahankan folder data dan rekaman.
 
-    pwsh -File scripts/package.ps1 -LocalAppPackage C:/path/ke/local-app-portable
+### Build Setup
 
-Tanpa -LocalAppPackage, skrip hanya menghasilkan ZIP Desktop.
+Siapkan paket portable Local App melalui local-app/scripts/package-portable.ps1 di repo Go. Jalankan skrip berikut dengan ISCC.exe dari Inno Setup 6.7.3.
+
+    pwsh -File scripts/build-installer.ps1 -Version 0.1.1 -LocalAppPackage C:/build/local-app-portable -InnoCompiler "C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
+
+Hasil build berupa Setup.exe berversi dan checksum SHA-256 di bin/installers. Untuk provisioning senyap, gunakan /ROLE=server atau /ROLE=judge pada instalasi pertama. Mode juri memerlukan /SERVERIP=192.168.1.10. Opsi /APIPORT, /RTSPPORT, dan /ENGINEFOLDER tersedia untuk konfigurasi khusus.

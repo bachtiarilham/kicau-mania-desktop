@@ -148,7 +148,7 @@ func Validate(c model.Config) error {
 	if e != nil || (u.Scheme != "https" && !isLocal) || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.Fragment != "" || (strings.TrimRight(u.Path, "/") != "/api/v1" && strings.TrimRight(u.Path, "/") != "") {
 		return errors.New("Cloud URL harus HTTPS origin (atau http://localhost untuk dev) dengan path /api/v1")
 	}
-	if !filepath.IsAbs(c.VLC) {
+	if c.VLC != "" && !filepath.IsAbs(c.VLC) {
 		return errors.New("Lokasi libvlc.dll harus path absolut")
 	}
 	if c.RecordingsDir != "" && !filepath.IsAbs(c.RecordingsDir) {

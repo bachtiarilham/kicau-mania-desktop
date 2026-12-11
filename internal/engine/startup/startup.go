@@ -40,10 +40,20 @@ func (m *Manager) Run(ctx context.Context, cfg model.Config, appData, packageDir
 		m.start(ctx, cfg, appData, packageDir)
 	}
 	for ctx.Err() == nil {
-		if localAppResponds(ctx, cfg.LocalURL) {
-			m.set("connected", "Local App terhubung.", m.Status().Log)
+		if response, ok := probeLocalApp(ctx, cfg.LocalURL); ok {
+			network := ""
+			if cfg.StartsLocalEngine() {
+				network = checkArenaNetwork(ctx, cfg.RTSPBase, response.Data.APIURLs)
+			}
+			m.mu.Lock()
+			m.status = model.StartupStatus{State: "connected", Message: "Local App terhubung.", Log: m.status.Log, Network: network}
+			m.mu.Unlock()
 		} else if state := m.Status().State; state != "failed" {
-			m.set("offline", "Local App tidak dapat dijangkau di "+cfg.LocalURL+".", m.Status().Log)
+			message := "Local App tidak dapat dijangkau di " + cfg.LocalURL + "."
+			if !cfg.StartsLocalEngine() {
+				message += " Jika alamat dan jaringan sudah benar, minta IT cabang memeriksa akses firewall Server Arena."
+			}
+			m.set("offline", message, m.Status().Log)
 		}
 		select {
 		case <-ctx.Done():
@@ -133,20 +143,31 @@ func (m *Manager) start(ctx context.Context, cfg model.Config, appData, packageD
 	}
 }
 
+type localAppStatus struct {
+	Success bool
+	Data    struct {
+		Configured *bool
+		APIURLs    []string `json:"api_urls"`
+	}
+}
+
 func localAppResponds(ctx context.Context, base string) bool {
+	_, ok := probeLocalApp(ctx, base)
+	return ok
+}
+
+func probeLocalApp(ctx context.Context, base string) (localAppStatus, bool) {
+	var response localAppStatus
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/local/status", nil)
 	if err != nil {
-		return false
+		return response, false
 	}
 	client := http.Client{Timeout: 1200 * time.Millisecond, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
-		return false
+		return response, false
 	}
 	defer res.Body.Close()
-	var response struct {
-		Success bool
-		Data    struct{ Configured *bool }
-	}
-	return res.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(res.Body, 128<<10)).Decode(&response) == nil && response.Success && response.Data.Configured != nil
+	ok := res.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(res.Body, 128<<10)).Decode(&response) == nil && response.Success && response.Data.Configured != nil
+	return response, ok
 }

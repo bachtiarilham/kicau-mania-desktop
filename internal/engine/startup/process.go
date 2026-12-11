@@ -26,6 +26,14 @@ type launchSpec struct {
 	env              []string
 }
 
+func CheckExisting(directory, localURL, rtspBase string) error {
+	if !filepath.IsAbs(directory) {
+		return errors.New("Pilih folder Local App yang sudah ada.")
+	}
+	_, err := prepare(model.Config{EngineDirectory: directory, LocalURL: localURL, RTSPBase: rtspBase}, "", "")
+	return err
+}
+
 func prepare(cfg model.Config, appData, bundle string) (launchSpec, error) {
 	spec := launchSpec{dir: cfg.EngineDirectory, env: os.Environ()}
 	if spec.dir == "" {
