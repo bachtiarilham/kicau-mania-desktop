@@ -16,6 +16,18 @@ func (d *Desktop) SaveConfig(cfg configModel.Config) error {
 	return nil
 }
 
+func (d *Desktop) LocalEngineStatus() configModel.StartupStatus {
+	return d.container.Startup.Status()
+}
+
+func (d *Desktop) SelectLocalEngineFolder(current string) (string, error) {
+	dialog := d.app.Dialog.OpenFile().CanChooseDirectories(true).CanChooseFiles(false).SetTitle("Pilih Folder Local App").AttachToWindow(d.window)
+	if current != "" {
+		dialog.SetDirectory(current)
+	}
+	return dialog.PromptForSingleSelection()
+}
+
 func (d *Desktop) Preferences() string {
 	return d.container.ConfigUC.Preferences()
 }

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
+
+	"kicau.desktop/cctv/internal/engine/startup"
 
 	"kicau.desktop/cctv/internal/auth"
 	authGW "kicau.desktop/cctv/internal/auth/gateway"
@@ -26,6 +29,7 @@ import (
 )
 
 type Container struct {
+	Startup *startup.Manager
 	Store   *configRepo.Store
 	Engine  *engineGW.Client
 	Cloud   *authGW.Client
@@ -64,6 +68,7 @@ func New() (*Container, error) {
 	recordingUCase := recordingUC.New(engineClient, cfgUC)
 
 	c := &Container{
+		Startup:     &startup.Manager{},
 		Store:       s,
 		Engine:      engineClient,
 		Cloud:       cloudClient,
@@ -74,6 +79,8 @@ func New() (*Container, error) {
 		Ctx:         ctx,
 		Cancel:      cancel,
 	}
+	exe, _ := os.Executable()
+	go c.Startup.Run(ctx, cfg, s.Dir, filepath.Join(filepath.Dir(exe), "local-app"))
 	return c, nil
 }
 

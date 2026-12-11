@@ -132,3 +132,18 @@ Lihat [arsitektur](docs/architecture.md), [kontrak media Cloud](docs/cloud-media
 - **`03-juri-hud.md`**: Layar juri kuadran 3x2 dan HUD rotasi shift.
 - **`04-recordings-and-whatsapp.md`**: Manajemen arsip video dan sharing WhatsApp.
 - **`05-desktop-settings.md`**: Preferensi penyimpanan lokal dan integrasi local-app.
+
+## Pilih cara desktop terhubung ke Local App
+
+Pada layar masuk, buka pengaturan server. Pilih mode satu kali dan simpan. Buka ulang desktop agar perubahan mode dan alamat berlaku.
+
+- **Hubungkan ke Local App di jaringan**. Pakai ZIP Desktop untuk PC juri dan PC lain yang menggunakan server arena. Isi alamat API arena dan RTSP server. Instalasi lama memakai mode ini dengan alamat tersimpan.
+- **Jalankan Local App di PC ini**. Pakai ZIP Desktop + Local App di PC arena. Gunakan alamat loopback dan port yang cocok dengan konfigurasi engine. Biarkan folder kosong untuk setup baru di %LOCALAPPDATA%/KicauManiaCCTV/LocalApp. Pilih folder lama yang berisi .env dan local-server.exe (boleh di subfolder bin) untuk memakai kamera, pairing, dan media yang tersimpan. Desktop dapat memakai Local App yang sudah aktif di alamat itu.
+
+Status koneksi dan kegagalan startup tampil di layar masuk. Pada mode lokal, log startup ada di logs/desktop-startup.log di folder engine. Local App terus berjalan setelah desktop ditutup.
+
+Untuk membuat kedua ZIP, siapkan paket portable Local App dengan skrip local-app/scripts/package-portable.ps1 di repo Go, lalu jalankan:
+
+    pwsh -File scripts/package.ps1 -LocalAppPackage C:/path/ke/local-app-portable
+
+Tanpa -LocalAppPackage, skrip hanya menghasilkan ZIP Desktop.

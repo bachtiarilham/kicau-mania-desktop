@@ -10,6 +10,8 @@ const call = <T = any>(method: string, ...args: any[]): Promise<T> =>
 export const api = {
   bootstrap: () => call<Row>("Bootstrap"),
   config: () => call<Row>("GetConfig"),
+  localEngineStatus: () => call<{state:string; message:string; log?:string}>("LocalEngineStatus"),
+  selectLocalEngineFolder: (current:string) => call<string>("SelectLocalEngineFolder",current),
   saveConfig: (config: Row) => call("SaveConfig", config),
   engine: <T = any>(method: string, path: string, body: Row | null = null) =>
     call<T>("Engine", method, path, body),

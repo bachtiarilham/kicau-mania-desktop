@@ -1,0 +1,152 @@
+package startup
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+
+	"strconv"
+	"sync"
+	"time"
+
+	"kicau.desktop/cctv/internal/config/model"
+)
+
+type Manager struct {
+	mu     sync.RWMutex
+	status model.StartupStatus
+}
+
+func (m *Manager) Status() model.StartupStatus {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.status
+}
+
+func (m *Manager) set(state, message, log string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.status = model.StartupStatus{State: state, Message: message, Log: log}
+}
+
+func (m *Manager) Run(ctx context.Context, cfg model.Config, appData, packageDir string) {
+	m.set("checking", "Memeriksa koneksi Local App…", "")
+	if cfg.StartsLocalEngine() {
+		m.start(ctx, cfg, appData, packageDir)
+	}
+	for ctx.Err() == nil {
+		if localAppResponds(ctx, cfg.LocalURL) {
+			m.set("connected", "Local App terhubung.", m.Status().Log)
+		} else if state := m.Status().State; state != "failed" {
+			m.set("offline", "Local App tidak dapat dijangkau di "+cfg.LocalURL+".", m.Status().Log)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(3 * time.Second):
+		}
+	}
+}
+
+func (m *Manager) start(ctx context.Context, cfg model.Config, appData, packageDir string) {
+	fail := func(err error, log string) {
+		if ctx.Err() == nil {
+			m.set("failed", err.Error(), log)
+		}
+	}
+	if localAppResponds(ctx, cfg.LocalURL) {
+		return
+	}
+	endpoint, err := url.Parse(cfg.LocalURL)
+	if err != nil {
+		fail(err, "")
+		return
+	}
+	port := endpoint.Port()
+	if port == "" {
+		port = "80"
+	}
+	if v, err := strconv.ParseUint(port, 10, 16); err == nil {
+		port = strconv.FormatUint(v, 10)
+	}
+	m.set("starting", "Menyiapkan Local App…", "")
+	unlock, err := acquireStartupLock(ctx, port)
+	if err != nil {
+		fail(err, "")
+		return
+	}
+	defer unlock()
+	if localAppResponds(ctx, cfg.LocalURL) {
+		return
+	}
+	socket, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", net.JoinHostPort(endpoint.Hostname(), port))
+	if err == nil {
+		socket.Close()
+		fail(fmt.Errorf("Port API %s sedang dipakai layanan lain atau Local App belum merespons.", port), "")
+		return
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	spec, err := prepare(cfg, appData, packageDir)
+	if err != nil {
+		fail(err, "")
+		return
+	}
+	rtspListener, err := net.Listen("tcp", spec.rtspAddress)
+	if err != nil {
+		fail(fmt.Errorf("Local App tidak dapat membuka alamat RTSP %s. Periksa port dan alamat di .env.", spec.rtspAddress), "")
+		return
+	}
+	rtspListener.Close()
+	m.set("starting", "Menjalankan Local App di latar belakang…", spec.log)
+	done, err := launch(spec)
+	if err != nil {
+		fail(err, spec.log)
+		return
+	}
+	deadline := time.NewTimer(25 * time.Second)
+	defer deadline.Stop()
+	for {
+		if localAppResponds(ctx, cfg.LocalURL) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case err := <-done:
+			if err == nil {
+				err = errors.New("proses berhenti")
+			}
+			fail(fmt.Errorf("Local App berhenti saat startup (%v). Periksa log startup.", err), spec.log)
+			return
+		case <-deadline.C:
+			fail(errors.New("Local App belum merespons. Periksa port API, konfigurasi, dan log startup."), spec.log)
+			return
+		case <-time.After(400 * time.Millisecond):
+		}
+	}
+}
+
+func localAppResponds(ctx context.Context, base string) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/local/status", nil)
+	if err != nil {
+		return false
+	}
+	client := http.Client{Timeout: 1200 * time.Millisecond, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	var response struct {
+		Success bool
+		Data    struct{ Configured *bool }
+	}
+	return res.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(res.Body, 128<<10)).Decode(&response) == nil && response.Success && response.Data.Configured != nil
+}

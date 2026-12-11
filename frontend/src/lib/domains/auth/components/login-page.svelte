@@ -26,6 +26,9 @@
 
   let showServerConfig = $state(false);
   let currentCloudUrl = $state("https://dev.megaallstararena.com/api/v1");
+  let engineMode = $state<"connect" | "local">("connect");
+  let engineDirectory = $state("");
+  let engineStatus = $state<{state:string; message:string; log?:string}>();
   let localUrl = $state("");
   let rtspBase = $state("");
   let savingUrl = $state(false);
@@ -62,11 +65,26 @@
       .config()
       .then((cfg) => {
         if (cfg?.cloud_url) currentCloudUrl = cfg.cloud_url;
+        engineMode = cfg?.engine_mode === "local" ? "local" : "connect";
+        engineDirectory = cfg?.engine_directory ?? "";
         localUrl = cfg?.local_url ?? "";
         rtspBase = cfg?.rtsp_base ?? "";
       })
       .catch(() => {});
+    const refresh = () => void api.localEngineStatus().then((status) => engineStatus = status).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 1500);
+    return () => clearInterval(timer);
   });
+
+  async function selectEngineFolder(){
+    try {
+      const path = await api.selectLocalEngineFolder(engineDirectory);
+      if (path) engineDirectory = path;
+    } catch (err) {
+      urlMessage = "Gagal: " + message(err);
+    }
+  }
 
   async function handleSaveCloudUrl() {
     if (busy || savingUrl) return;
@@ -78,10 +96,13 @@
     urlMessage = "";
     try {
       const existing = await api.config();
-      const restartNeeded = existing.local_url !== localUrl.trim();
+      const restartNeeded = existing.local_url !== localUrl.trim() || existing.rtsp_base !== rtspBase.trim() ||
+        (existing.engine_mode ?? "connect") !== engineMode || (existing.engine_directory ?? "") !== engineDirectory.trim();
       await api.saveConfig({
         ...existing,
         cloud_url: currentCloudUrl.trim(),
+        engine_mode: engineMode,
+        engine_directory: engineDirectory.trim(),
         local_url: localUrl.trim(),
         rtsp_base: rtspBase.trim(),
       });
@@ -90,7 +111,7 @@
         password = "";
       }
       urlMessage = restartNeeded
-        ? "Alamat disimpan. Buka ulang aplikasi untuk memakai API arena yang baru."
+        ? "Pengaturan disimpan. Buka ulang desktop untuk memakai mode dan alamat yang baru."
         : "Alamat server disimpan.";
     } catch (err: any) {
       urlMessage = "Gagal: " + (message(err) || "Format URL cloud tidak valid");
@@ -244,6 +265,12 @@
           </button>
         </div>
 
+        {#if engineStatus?.message}
+          <p class="mt-2 text-xs text-muted-foreground" role="status">{engineStatus.message}</p>
+          {#if engineStatus.state === "failed" && engineStatus.log}
+            <p class="mt-1 break-all text-xs text-muted-foreground">Log startup {engineStatus.log}</p>
+          {/if}
+        {/if}
         {#if showServerConfig}
           <div class="mt-3 rounded-xl border border-border bg-muted/60 p-3 space-y-2.5">
             <label class="grid gap-1 text-xs">
@@ -255,6 +282,21 @@
                 class="bg-card text-xs font-mono"
               />
             </label>
+            <label class="grid gap-1 text-xs">
+              Mode Local App di PC ini
+              <select class="rounded border border-border bg-card p-2" bind:value={engineMode}>
+                <option value="connect">Hubungkan ke Local App di jaringan</option>
+                <option value="local">Jalankan Local App di PC ini</option>
+              </select>
+            </label>
+            {#if engineMode === "local"}
+              <label class="grid gap-1 text-xs">
+                Folder Local App lama
+                <Input bind:value={engineDirectory} placeholder="Kosongkan untuk setup baru di AppData" class="bg-card text-xs" />
+              </label>
+              <Button type="button" size="sm" variant="outline" onclick={selectEngineFolder}>Pilih folder</Button>
+              <p class="text-xs text-muted-foreground">Pakai alamat localhost untuk API arena dan RTSP, dengan port yang sesuai Local App.</p>
+            {/if}
             <label class="grid gap-1 text-xs">
               API arena
               <Input type="text" bind:value={localUrl} placeholder="http://192.168.1.6:8090" class="bg-card text-xs font-mono" />

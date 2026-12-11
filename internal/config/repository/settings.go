@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"unsafe"
@@ -112,6 +113,14 @@ func Default() model.Config {
 }
 
 func Validate(c model.Config) error {
+	switch c.EngineMode {
+	case "", model.ConnectToEngine, model.StartLocalEngine:
+	default:
+		return errors.New("Mode Local App tidak valid")
+	}
+	if c.StartsLocalEngine() && c.EngineDirectory != "" && !filepath.IsAbs(c.EngineDirectory) {
+		return errors.New("Folder Local App harus berupa path absolut")
+	}
 	if c.LiveCacheMS < 0 || c.LiveCacheMS > 3000 {
 		return errors.New("Buffer live harus antara 0 dan 3000 ms")
 	}
@@ -121,6 +130,15 @@ func Validate(c model.Config) error {
 			return errors.New("Alamat engine harus berupa URL origin tanpa path")
 		}
 		ip := net.ParseIP(u.Hostname())
+		if c.StartsLocalEngine() {
+			if !ip.IsLoopback() && u.Hostname() != "localhost" {
+				return errors.New("Pada mode ini alamat API arena dan RTSP harus menggunakan localhost")
+			}
+			port, err := strconv.ParseUint(u.Port(), 10, 16)
+			if err != nil || port == 0 || u.Port() != strconv.FormatUint(port, 10) {
+				return errors.New("Isi port API arena dan RTSP yang valid untuk Local App di PC ini")
+			}
+		}
 		if u.Hostname() != "localhost" && (ip == nil || (!ip.IsLoopback() && !ip.IsPrivate())) {
 			return errors.New("Engine harus berjalan pada localhost atau jaringan lokal (LAN)")
 		}
