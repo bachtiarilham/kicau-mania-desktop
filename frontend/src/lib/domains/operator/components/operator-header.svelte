@@ -8,6 +8,7 @@
     CheckCircle2,
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/alert-dialog";
   import { roundStore } from "$lib/domains/rounds/handler.svelte";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import PublicBroadcast from "$lib/domains/sessions/components/public-broadcast.svelte";
@@ -24,6 +25,19 @@
     onStopRound,
   }: Props = $props();
 
+  let confirmStop = $state(false);
+
+  function requestStop() {
+    if (roundStore.state === "RUNNING") {
+      confirmStop = true;
+    } else {
+      onStopRound();
+    }
+  }
+
+  $effect(() => {
+    if (roundStore.state !== "RUNNING" || roundStore.timeUpDialog) confirmStop = false;
+  });
 </script>
 
 <section class="shrink-0 border-b border-border bg-card px-3 py-2 sm:px-4">
@@ -121,7 +135,7 @@
         <button
           type="button"
           disabled={roundStore.busy || (!roundStore.roundInProgress && !roundStore.commandError)}
-          onclick={onStopRound}
+          onclick={requestStop}
           class="flex h-10 items-center gap-2 rounded-full px-5 text-xs font-black tracking-wider text-white uppercase shadow-lg transition-shadow duration-200 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:shadow-none shadow-red-600/30 hover:shadow-red-600/50"
         >
           <div class="flex h-5 w-5 items-center justify-center rounded-full bg-accent">
@@ -136,3 +150,27 @@
     <p class="px-3 pb-2 text-xs text-destructive" role="alert">{roundStore.commandError}</p>
   {/if}
 </section>
+
+<Dialog.Root bind:open={confirmStop}>
+  <Dialog.Content class="border-border bg-card text-foreground sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Hentikan ronde sekarang?</Dialog.Title>
+      <Dialog.Description>
+        Jika dihentikan sebelum waktu habis, ronde akan ditandai belum selesai dan perlu diulang.
+      </Dialog.Description>
+    </Dialog.Header>
+    <Dialog.Footer>
+      <Dialog.Cancel>Batal</Dialog.Cancel>
+      <Dialog.Action
+        variant="destructive"
+        disabled={roundStore.busy}
+        onclick={() => {
+          confirmStop = false;
+          onStopRound();
+        }}
+      >
+        Hentikan Ronde
+      </Dialog.Action>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
