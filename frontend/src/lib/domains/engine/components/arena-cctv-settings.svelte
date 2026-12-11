@@ -1,7 +1,8 @@
 <script lang="ts">
   import ArenaApplyStatus from "./arena-apply-status.svelte";
   import { onMount } from "svelte";
-  import { GripVertical, Video } from "@lucide/svelte";
+  import NativePlayer from "$lib/domains/cameras/components/native-player.svelte";
+  import { GripVertical } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import CalibrationEditor from "./calibration-editor.svelte";
@@ -41,8 +42,10 @@
   let notice = $state("");
   let moveStatus = $state("");
 
-  const camera = $derived(selected === 0 ? overview : slots[selected - 1]);
-  const selectedLabel = $derived(selected === 0 ? "Kamera Umum Arena" : slotLabel(selected));
+  const camera = $derived(selected > 0 ? slots[selected - 1] : undefined);
+  const overviewSaved = $derived(!!overview.source && settings?.channels.some((channel) => channel.id === arenaCameraID && channel.source === overview.source && channel.ip === overview.ip) && engine.channels.some(({ id }) => id === arenaCameraID));
+  let previewOverview = $state(false);
+  const selectedLabel = $derived(slotLabel(selected));
   const activeCamera = $derived(engine.channels.find(({ id }) => id === camera?.id));
 
   onMount(() => { void load(); });
@@ -251,6 +254,33 @@
     <ArenaApplyStatus {settings} onActive={() => void engine.refresh()} />
     <form class="space-y-4" onsubmit={save} novalidate>
       <fieldset disabled={loading || saving} class="space-y-4">
+        <section class="panel space-y-3" aria-labelledby="overview-heading">
+          <h3 id="overview-heading" class="text-sm font-bold">CCTV Overview Arena</h3>
+          <p class="text-sm text-muted-foreground">Kamera ini menjadi tayangan utama yang dapat ditonton publik saat Siaran web aktif, termasuk ketika video operator sedang diputar.</p>
+          <div class="grid gap-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,3fr)_auto] sm:items-end">
+            <label class="field">
+              IP kamera
+              <Input value={overview.ip} placeholder="IP kamera" class="font-mono" oninput={(event) => updateIP(overview, event.currentTarget.value)} />
+            </label>
+            <label class="field">
+              URL RTSP
+              <Input bind:value={overview.source} placeholder="rtsp://alamat:554/path" autocomplete="off" spellcheck={false}
+                class="font-mono" oninput={() => delete tests[arenaCameraID]} />
+            </label>
+            <Button type="button" variant="outline" disabled={!overview.source.trim() || tests[arenaCameraID]?.pending}
+              onclick={() => testCamera(overview)}>Tes Video</Button>
+          </div>
+          {#if tests[arenaCameraID]}
+            <p role="status" class="text-xs {tests[arenaCameraID].ok === false ? 'text-destructive' : 'text-muted-foreground'}">{tests[arenaCameraID].text}</p>
+          {/if}
+          {#if overviewSaved}
+            <Button type="button" variant="outline" aria-expanded={previewOverview}
+              onclick={() => (previewOverview = !previewOverview)}>{previewOverview ? "Tutup pratinjau" : "Pratinjau Overview"}</Button>
+            {#if previewOverview}
+              <NativePlayer id={arenaCameraID} previewCrop={{ x: 1, y: 1, panX: 0, panY: 0 }} class="aspect-video w-full max-w-2xl" />
+            {/if}
+          {/if}
+        </section>
         <section class="panel space-y-3" aria-label="Denah gantangan">
           <p class="text-sm text-muted-foreground">Klik gantangan untuk mengatur kamera. Seret kamera ke gantangan lain untuk memindahkannya.</p>
           <div class="overflow-x-auto">
@@ -291,9 +321,6 @@
             </div>
           </div>
           <p class="sr-only" role="status">{moveStatus}</p>
-          <Button type="button" variant={selected === 0 ? "default" : "outline"} onclick={() => select(0)}>
-            <Video class="size-4" /> Kamera Umum Arena
-          </Button>
         </section>
 
         {#if camera}

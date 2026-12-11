@@ -3,9 +3,26 @@ import { api, message } from "$lib/shared/api";
 type ProgramStatus = {
   enabled: boolean;
   state: "OFF" | "CONNECTING" | "ADS" | "LIVE" | "ERROR";
+  overview_ready?: boolean;
+  primary?: PrimaryPlayback;
 };
 
-type Ad = { id: string; name: string };
+type Ad = { id: string; name: string; duration_ms?: number };
+type PrimaryType = "OVERVIEW" | "VIDEO" | "PLAYLIST";
+type PrimaryPlayback = { type: PrimaryType; playback_id?: string; started_at_ms?: number; videos?: Ad[] };
+
+export function playingVideo(primary: PrimaryPlayback | undefined, now: number) {
+  if (!primary?.started_at_ms || primary.type === "OVERVIEW" || !primary.videos?.length) return;
+  const elapsed = now - primary.started_at_ms;
+  const total = primary.videos.reduce((sum, video) => sum + (video.duration_ms ?? 0), 0);
+  if (elapsed < 0 || total === 0 || (primary.type === "VIDEO" && elapsed >= total)) return;
+  let position = elapsed % total;
+  for (const video of primary.videos) {
+    const duration = video.duration_ms ?? 0;
+    if (position < duration) return { ...video, elapsed: position, duration };
+    position -= duration;
+  }
+}
 type Playlist = { arena_name: string; revision: number; ads: Ad[] };
 
 const programPath = "/api/v1/desktop/livestream";
@@ -15,6 +32,8 @@ class Livestream {
   status = $state<ProgramStatus>({ enabled: false, state: "OFF" });
   statusError = $state("");
   toggling = $state(false);
+  changingPrimary = $state(false);
+  primaryError = $state("");
   playlist = $state<Playlist | null>(null);
   arena = $state("");
   loading = $state(false);
@@ -29,7 +48,7 @@ class Livestream {
   private playlistVersion = 0;
 
   async refreshStatus() {
-    if (this.toggling) return;
+    if (this.toggling || this.changingPrimary) return;
     const version = ++this.statusVersion;
     try {
       const status = await api.engine<ProgramStatus>("GET", programPath);
@@ -42,7 +61,7 @@ class Livestream {
   }
 
   async toggle(enabled: boolean) {
-    if (this.toggling) return;
+    if (this.toggling || this.changingPrimary) return;
     ++this.statusVersion;
     this.toggling = true;
     try {
@@ -52,6 +71,28 @@ class Livestream {
       this.statusError = message(error);
     } finally {
       this.toggling = false;
+    }
+  }
+
+  async setPrimary(type: PrimaryType, videoID?: string) {
+    if (this.changingPrimary || this.toggling || !this.status.enabled || !this.status.primary) return;
+    ++this.statusVersion;
+    this.changingPrimary = true;
+    this.primaryError = "";
+    const revision = this.playlist?.revision;
+    try {
+      this.status = await api.engine<ProgramStatus>("POST", programPath + "/primary", {
+        type, video_id: videoID, command_id: crypto.randomUUID().replaceAll("-", ""),
+        expected_id: this.status.primary.playback_id,
+      });
+    } catch (error) {
+      this.primaryError = message(error);
+    } finally {
+      this.changingPrimary = false;
+      void this.refreshStatus();
+    }
+    if (this.arena && revision !== undefined && this.playlist?.ads.some((ad) => !ad.duration_ms)) {
+      void this.loadPlaylist(this.arena);
     }
   }
 

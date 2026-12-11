@@ -69,6 +69,11 @@ func (u *usecase) Engine(ctx context.Context, method, path string, body map[stri
 			return nil, errors.New("Pengaturan Arena hanya tersedia untuk Superadmin")
 		}
 	}
+	if method == "POST" && cleanPath == "/api/v1/desktop/livestream/primary" {
+		if err := u.checkLivestreamOperator(ctx); err != nil {
+			return nil, err
+		}
+	}
 	var out any
 	err = u.engine.Call(ctx, method, path, body, &out)
 	if err == nil && path == "/api/v1/local/status" {
@@ -96,6 +101,34 @@ func (u *usecase) Engine(ctx context.Context, method, path string, body map[stri
 		}
 	}
 	return out, err
+}
+
+func (u *usecase) checkLivestreamOperator(ctx context.Context) error {
+	var pairing struct {
+		Paired  bool   `json:"paired"`
+		ArenaID string `json:"arena_id"`
+	}
+	if err := u.engine.Call(ctx, "GET", "/api/v1/desktop/cloud", nil, &pairing); err != nil {
+		return err
+	}
+	if !pairing.Paired || pairing.ArenaID == "" {
+		return errors.New("Hubungkan Local App ke arena sebelum mengendalikan tayangan")
+	}
+	var profile struct {
+		ArenaRoles []struct {
+			ArenaID string `json:"arena_id"`
+			Role    string `json:"role"`
+		} `json:"arena_roles"`
+	}
+	if err := u.cloud.Call(ctx, "GET", "/auth/me", nil, &profile); err != nil {
+		return err
+	}
+	for _, role := range profile.ArenaRoles {
+		if role.ArenaID == pairing.ArenaID && role.Role == "OPERATOR_MEGA_APPS" {
+			return nil
+		}
+	}
+	return errors.New("Kontrol tayangan hanya tersedia untuk operator arena yang terhubung")
 }
 
 func (u *usecase) Pair(ctx context.Context, arena string) (any, error) {

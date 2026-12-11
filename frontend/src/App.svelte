@@ -64,7 +64,7 @@
   const allNav = [
     { id: "checklist", label: "Checklist & Kontrol Ronde", icon: ClipboardCheck, roles: ["operator"] },
     { id: "operator", label: "Live Streaming 24 Gantangan", icon: LayoutDashboard, roles: ["operator", "superadmin"] },
-    { id: "ads", label: "Kelola Iklan", icon: Film, roles: ["operator"] },
+    { id: "ads", label: "Kelola Video Siaran", icon: Film, roles: ["operator"] },
     { id: "recordings", label: "Rekaman & Arsip", icon: HardDrive, roles: ["operator", "superadmin"] },
     { id: "arena-settings", label: "Pengaturan Arena", icon: Settings, roles: ["superadmin"] },
   ];
