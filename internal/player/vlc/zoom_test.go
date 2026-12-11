@@ -16,8 +16,11 @@ func TestCropGeometry(t *testing.T) {
 		wantGeometry string
 		wantOverride float64
 	}{
-		{"portrait center", videoTrack{width: 2304, height: 1296}, model.Crop{X: 1, Y: 1, Portrait: true}, "1032x1290+636+2", 0},
-		{"portrait edge", videoTrack{width: 2304, height: 1296}, model.Crop{X: 0.5, Y: 0.5, PanX: 1, PanY: -1, Portrait: true}, "512x640+1792+0", 0},
+		{"portrait center", videoTrack{width: 2304, height: 1296}, model.Crop{X: 1, Y: 1, Portrait: true}, "636+2+636+4", 0},
+		{"portrait right at 1x", videoTrack{width: 2304, height: 1296}, model.Crop{X: 1, Y: 1, Portrait: true, PanX: 1}, "1272+2+0+4", 0},
+		{"portrait left at 1x", videoTrack{width: 2304, height: 1296}, model.Crop{X: 1, Y: 1, Portrait: true, PanX: -1}, "0+2+1272+4", 0},
+		{"portrait bottom right", videoTrack{width: 2304, height: 1296}, model.Crop{X: 0.5, Y: 0.5, Portrait: true, PanX: 1, PanY: 1}, "1792+656+0+0", 0},
+		{"portrait edge", videoTrack{width: 2304, height: 1296}, model.Crop{X: 0.5, Y: 0.5, PanX: 1, PanY: -1, Portrait: true}, "1792+0+0+656", 0},
 		{"uniform", videoTrack{width: 1920, height: 1080}, model.CropFromZoom(150), "1280x720+320+180", 0},
 		{"independent", videoTrack{width: 1920, height: 1080}, model.Crop{X: 0.5, Y: 0.75}, "960x810+480+135", 8.0 / 3},
 		{"restore Y", videoTrack{width: 640, height: 360}, model.Crop{X: 0.5, Y: 1}, "320x360+160+0", 32.0 / 9},

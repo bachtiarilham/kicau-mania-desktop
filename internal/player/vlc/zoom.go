@@ -84,7 +84,7 @@ func cropGeometry(video videoTrack, crop model.Crop) (geometry, aspect string) {
 		cw, ch := 8*units, 10*units
 		left := 2 * int(float64(width-cw)*(1+crop.PanX)/4)
 		top := 2 * int(float64(height-ch)*(1+crop.PanY)/4)
-		return fmt.Sprintf("%dx%d+%d+%d", cw, ch, left, top), ""
+		return fmt.Sprintf("%d+%d+%d+%d", left, top, width-cw-left, height-ch-top), ""
 	}
 	if video.orientation >= 4 {
 		crop.X, crop.Y = crop.Y, crop.X

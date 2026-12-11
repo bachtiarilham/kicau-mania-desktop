@@ -59,6 +59,10 @@ func TestNativeConcurrentRTSP(t *testing.T) {
 }
 
 func testNativePlayback(t *testing.T, binary, source string, sample time.Duration, checkZoom bool) {
+	testPanelPlayback(t, binary, source, sample, checkZoom, nil)
+}
+
+func testPanelPlayback(t *testing.T, binary, source string, sample time.Duration, checkZoom bool, inspect func(*Worker, uintptr)) {
 	t.Helper()
 	user := windows.NewLazySystemDLL("user32.dll")
 	type msg struct {
@@ -84,7 +88,12 @@ func testNativePlayback(t *testing.T, binary, source string, sample time.Duratio
 			ready <- [2]uintptr{}
 			return
 		}
-		native.Bounds(parent, panel, model.Rect{X: 10, Y: 10, Width: 640, Height: 360, ClipWidth: 640, ClipHeight: 360, Visible: true})
+		if inspect != nil {
+			user.NewProc("SetWindowPos").Call(parent, ^uintptr(0), 30, 30, 280, 370, 0x0050)
+			native.Bounds(parent, panel, model.Rect{X: 10, Y: 10, Width: 240, Height: 300, ClipWidth: 240, ClipHeight: 300, Visible: true, DevicePixels: true})
+		} else {
+			native.Bounds(parent, panel, model.Rect{X: 10, Y: 10, Width: 640, Height: 360, ClipWidth: 640, ClipHeight: 360, Visible: true})
+		}
 		ready <- [2]uintptr{parent, panel}
 		defer native.Destroy(panel)
 		defer native.Destroy(parent)
@@ -153,6 +162,9 @@ func testNativePlayback(t *testing.T, binary, source string, sample time.Duratio
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+	if inspect != nil && video {
+		inspect(worker, handles[1])
 	}
 	if !video {
 		t.Fatal("VLC reached playback without a video output")
