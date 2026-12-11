@@ -144,10 +144,18 @@ Pada Server Arena, gunakan Pengaturan Arena untuk memilih IP server dan mendafta
 
 Jalankan Setup versi baru untuk upgrade. Setup mempertahankan mode dan konfigurasi yang tersimpan. Proses Local App yang sedang berjalan dapat digunakan sampai startup berikutnya. Uninstall mempertahankan folder data dan rekaman.
 
-### Build Setup
+### Build installer terbaru
 
-Siapkan paket portable Local App melalui local-app/scripts/package-portable.ps1 di repo Go. Jalankan skrip berikut dengan ISCC.exe dari Inno Setup 6.7.3.
+Perbarui source Desktop dan Local App di masing-masing repo, lalu jalankan ini dari repo Desktop dengan nomor versi baru.
 
-    pwsh -File scripts/build-installer.ps1 -Version 0.1.1 -LocalAppPackage C:/build/local-app-portable -InnoCompiler "C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
+    pwsh -File scripts/build-release.ps1 -Version 0.1.2
 
-Hasil build berupa Setup.exe berversi dan checksum SHA-256 di bin/installers. Untuk provisioning senyap, gunakan /ROLE=server atau /ROLE=judge pada instalasi pertama. Mode juri memerlukan /SERVERIP=192.168.1.10. Opsi /APIPORT, /RTSPPORT, dan /ENGINEFOLDER tersedia untuk konfigurasi khusus.
+Skrip membangun ulang Desktop dan Local App dari source yang sedang ada di workspace. Hasilnya satu Setup.exe Windows x64 dan checksum SHA-256 di bin/installers. Versi yang sudah ada ditolak supaya installer lama tidak tertimpa.
+
+Saat build pertama di PC baru, sertakan folder paket portable Local App yang berisi FFmpeg, FFprobe, MediaMTX, dan lisensi media. Paket itu dipakai sebagai sumber dependensi. Executable Local App tetap dibangun ulang. Jika ISCC.exe belum terdeteksi, sertakan lokasi compiler.
+
+    pwsh -File scripts/build-release.ps1 -Version 0.1.2 -MediaPackage C:/build/local-app-portable -InnoCompiler "C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
+
+Jika source Local App berada di lokasi lain, tambahkan -LocalAppRoot C:/path/ke/local-app. Lokasi yang berhasil dipakai disimpan secara lokal di bin/installer-build.local.json.
+
+Untuk provisioning senyap, gunakan /ROLE=server atau /ROLE=judge pada instalasi pertama. Mode juri memerlukan /SERVERIP=192.168.1.10. Opsi /APIPORT, /RTSPPORT, dan /ENGINEFOLDER tersedia untuk konfigurasi khusus.
