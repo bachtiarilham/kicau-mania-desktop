@@ -5,7 +5,11 @@ export function gantanganCameraID(number: number) {
   return `gantangan${String(number).padStart(2, "0")}`;
 }
 
-type PositionedCamera = { id?: string; gantangan_number?: number };
+export function gantanganLabel(number: number, name?: string) {
+  return name?.trim() || "G" + String(number).padStart(2, "0");
+}
+
+type PositionedCamera = { display_name?: string; id?: string; gantangan_number?: number };
 
 export function gantanganChannels<T extends PositionedCamera>(channels: readonly T[]) {
   const slots: (T | undefined)[] = Array(24).fill(undefined);
@@ -34,7 +38,13 @@ export function cameraSlots(channels: readonly PositionedCamera[]) {
     Array.from({ length: 6 }, (_, index) => {
       const position = zoneIndex * 6 + index;
       const channel = gantangan[position]?.id;
-      return { id: channel || `slot-${position + 1}`, number: position + 1, zone, attached: !!channel };
+      return {
+        id: channel || "slot-" + (position + 1),
+        number: position + 1,
+        zone,
+        attached: !!channel,
+        label: gantanganLabel(position + 1, gantangan[position]?.display_name),
+      };
     }),
   );
 }

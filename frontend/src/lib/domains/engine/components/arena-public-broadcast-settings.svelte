@@ -5,7 +5,7 @@
   import { Input } from "$lib/components/ui/input";
   import { api, message } from "$lib/shared/api";
   import { engine } from "$lib/domains/engine/handler.svelte";
-  import { arenaCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+  import { arenaCameraID, gantanganChannels, gantanganLabel } from "$lib/domains/cameras/components/camera-slots";
   import { arenaSettingsEndpoint as endpoint, type ArenaSettings } from "$lib/domains/engine/arena-settings";
 
   let { openGeneral }: { openGeneral: () => void } = $props();
@@ -23,7 +23,7 @@
   const publicCameraSlots = $derived(gantanganChannels(settings?.channels ?? []));
   function publicCameraLabel(id: string) {
     const number = publicCameraSlots.findIndex((camera) => camera?.id === id) + 1;
-    return number ? `G${String(number).padStart(2, "0")} · ${id}` : id;
+    return number ? gantanganLabel(number, publicCameraSlots[number - 1]?.display_name) : id;
   }
 
   function addPublicStream() {

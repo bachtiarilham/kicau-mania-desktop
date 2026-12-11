@@ -76,6 +76,7 @@
   });
   $effect(() => {
     visible;
+    channel?.gantangan_number;
     cropX;
     cropY;
     covered;

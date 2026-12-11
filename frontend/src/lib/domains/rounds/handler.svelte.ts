@@ -105,7 +105,7 @@ class RoundStore {
         Number(status.observedAt) >= this.preparingSince && now - Number(status.observedAt) < 3500);
     });
     if (!waiting.length) return "";
-    const slots = waiting.map(({ number, attached }) => `G${String(number).padStart(2, "0")}${attached ? "" : " (kamera belum terpasang)"}`);
+    const slots = waiting.map(({ label, attached }) => attached ? label : label + " (kamera belum terpasang)");
     return `Menunggu video · ${slots.join(", ")}`;
   }
 

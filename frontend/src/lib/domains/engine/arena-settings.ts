@@ -9,6 +9,7 @@ export type ArenaCamera = {
   id: string;
   ip: string;
   source: string;
+  display_name?: string;
   gantangan_number?: number;
   calibration?: CropPercent;
 };

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { api } from "$lib/shared/api";
   import { arenaSettingsEndpoint, type ArenaSettings } from "../arena-settings";
 
-  let { settings, showFolder = false }: { settings: ArenaSettings; showFolder?: boolean } = $props();
+  let { settings, showFolder = false, onActive }: { settings: ArenaSettings; showFolder?: boolean; onActive?: () => void } = $props();
   let observed = $state<ArenaSettings>();
   const status = $derived(observed ?? settings);
   const labels = {
@@ -19,6 +20,7 @@
   $effect(() => {
     const initial = settings;
     observed = undefined;
+    if (initial.apply_state === "ACTIVE") untrack(() => onActive?.());
     if (!waiting(initial.apply_state)) return;
 
     let disposed = false;
@@ -28,6 +30,7 @@
         const latest = await api.engine<ArenaSettings>("GET", arenaSettingsEndpoint);
         if (disposed) return;
         observed = latest;
+        if (latest.apply_state === "ACTIVE") onActive?.();
         if (!waiting(latest.apply_state)) return;
       } catch {
         if (disposed) return;

@@ -48,7 +48,7 @@ describe("official round timetable", () => {
   });
   it("uses saved placements for cameras moved between zones and keeps legacy slots", () => {
     const slots = cameraSlots([
-      { id: "gantangan01", gantangan_number: 19 },
+      { id: "gantangan01", gantangan_number: 19, display_name: " VIP 01 " },
       { id: "gantangan19", gantangan_number: 1 },
       { id: "gantangan03" },
       { id: "legacy-camera" },
@@ -57,7 +57,8 @@ describe("official round timetable", () => {
     expect(slots[0]).toMatchObject({ id: "gantangan19", zone: "A", number: 1 });
     expect(slots[1]).toMatchObject({ id: "legacy-camera", zone: "A", number: 2 });
     expect(slots[2]).toMatchObject({ id: "gantangan03", zone: "A", number: 3 });
-    expect(slots[18]).toMatchObject({ id: "gantangan01", zone: "D", number: 19 });
+    expect(slots[0].label).toBe("G01");
+    expect(slots[18]).toMatchObject({ label: "VIP 01", id: "gantangan01", zone: "D", number: 19 });
     expect(slots.filter((slot) => slot.attached)).toHaveLength(4);
   });
 

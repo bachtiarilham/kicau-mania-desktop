@@ -2,7 +2,7 @@
   import { Minimize2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import NativePlayer from "$lib/domains/cameras/components/native-player.svelte";
-  import ParticipantLabel from "$lib/domains/cameras/components/participant-label.svelte";
+  import GantanganLabel from "$lib/domains/cameras/components/gantangan-label.svelte";
   import AudioMeter from "$lib/components/shared/audio-meter.svelte";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import type { CameraSlot } from "$lib/domains/cameras/components/camera-slots";
@@ -18,7 +18,7 @@
 <div class="flex h-full w-full flex-col gap-3 rounded-2xl border border-border bg-muted p-4">
   <div class="flex items-center justify-between">
     <div class="flex min-w-0 items-center gap-2">
-      <ParticipantLabel number={stream.number} class="text-base font-bold" />
+      <GantanganLabel label={stream.label} class="text-base font-bold" />
     </div>
     <Button
       variant="outline"

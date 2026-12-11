@@ -13,7 +13,7 @@
   import { untrack, type Snippet } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import NativePlayer from "./native-player.svelte";
-  import ParticipantLabel from "./participant-label.svelte";
+  import GantanganLabel from "./gantangan-label.svelte";
   import AudioMeter from "$lib/components/shared/audio-meter.svelte";
   import JuriRoundHud from "$lib/domains/rounds/components/juri-round-hud.svelte";
   import RoundProgress from "$lib/domains/rounds/components/round-progress.svelte";
@@ -280,7 +280,7 @@
               class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-muted px-2.5 py-0.5"
             >
               <div class="flex min-w-0 items-center gap-2">
-                <ParticipantLabel number={slot.number} class="text-xs font-semibold" />
+                <GantanganLabel label={slot.label} class="text-xs font-semibold" />
               </div>
 
               <div class="flex shrink-0 items-center gap-1">

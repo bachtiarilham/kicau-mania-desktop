@@ -2,7 +2,7 @@
   import { Volume2, VolumeX, Maximize2 } from "@lucide/svelte";
   import NativePlayer from "$lib/domains/cameras/components/native-player.svelte";
   import AudioMeter from "$lib/components/shared/audio-meter.svelte";
-  import ParticipantLabel from "$lib/domains/cameras/components/participant-label.svelte";
+  import GantanganLabel from "$lib/domains/cameras/components/gantangan-label.svelte";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import type { CameraSlot } from "$lib/domains/cameras/components/camera-slots";
 
@@ -32,7 +32,7 @@
 >
   <header class="flex h-7 shrink-0 items-center justify-between border-b border-border bg-muted px-2 py-0.5">
     <div class="flex min-w-0 items-center gap-1.5">
-      <ParticipantLabel number={stream.number} class="text-[11px] font-semibold" />
+      <GantanganLabel label={stream.label} class="text-[11px] font-semibold" />
     </div>
 
     <div class="flex shrink-0 items-center gap-1">

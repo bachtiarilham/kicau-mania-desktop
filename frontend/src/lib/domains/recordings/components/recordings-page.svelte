@@ -4,6 +4,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { api, all, message, type Row } from "$lib/shared/api";
+  import { cameraSlots, gantanganLabel } from "$lib/domains/cameras/components/camera-slots";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import { auth } from "$lib/domains/auth/handler.svelte";
   import NativePlayer from "$lib/domains/cameras/components/native-player.svelte";
@@ -54,18 +55,15 @@
     UPLOADED: "Terunggah",
   };
 
+  const slots = $derived(cameraSlots(engine.channels));
+
   function formatChannelName(chId: string): string {
     if (!chId) return "Kamera";
+    const slot = slots.find((item) => item.attached && item.id === chId);
+    if (slot) return slot.label;
     const match = chId.match(/gantangan(\d+)/i);
-    if (match) return `Gantangan ${match[1]}`;
+    if (match) return gantanganLabel(Number(match[1]));
     return chId.toUpperCase();
-  }
-
-  function formatFriendlyTitle(row: Row): string {
-    if (row.snapshot?.bird_name) {
-      return `${row.snapshot.bird_name} (${formatChannelName(row.channel_id)})`;
-    }
-    return formatChannelName(row.channel_id) || "Rekaman Kamera";
   }
 
   function formatDateTime(isoString: string): string {
@@ -89,7 +87,7 @@
 
   function formatExportFileName(row: Row): string {
     if (row.display_filename) return row.display_filename;
-    const ch = formatChannelName(row.channel_id).replace(/\s+/g, "-");
+    const ch = formatChannelName(row.channel_id).replace(/[\\/:*?"<>|\s]+/g, "-");
     const d = new Date(row.started_at || Date.now());
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -413,7 +411,7 @@
               </span>
               <div class="min-w-0">
                 <div class="font-bold text-sm text-foreground truncate">
-                  {formatFriendlyTitle(r)}
+                  {formatChannelName(r.channel_id)}
                 </div>
                 <div class="mt-0.5 text-xs text-muted-foreground flex items-center gap-1.5">
                   <span>📅 {formatDateTime(r.started_at)}</span>

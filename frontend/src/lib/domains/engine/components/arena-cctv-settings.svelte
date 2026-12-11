@@ -5,7 +5,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import NativePlayer from "$lib/domains/cameras/components/native-player.svelte";
-  import { arenaCameraID, gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+  import { arenaCameraID, gantanganChannels, gantanganLabel } from "$lib/domains/cameras/components/camera-slots";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import {
     arenaSettingsEndpoint as endpoint,
@@ -24,7 +24,7 @@
     ["width_percent", "Lebar (X) %"],
     ["height_percent", "Tinggi (Y) %"],
   ] as const;
-  const slotLabel = (number: number) => `G${String(number).padStart(2, "0")}`;
+  const slotLabel = (number: number) => gantanganLabel(number, slots[number - 1]?.display_name);
   const fullFrame: CropPercent = { width_percent: 100, height_percent: 100 };
   const blank = (id: string): Draft => ({ id, ip: "", source: "", zoom: { ...fullFrame } });
   const draft = ({ calibration, ...camera }: ArenaCamera): Draft => ({
@@ -83,12 +83,14 @@
     const source = slots[from - 1];
     if (!source?.source.trim()) return;
     const destination = slots[to - 1];
+    const fromLabel = slotLabel(from);
+    const toLabel = slotLabel(to);
     slots[to - 1] = source;
     slots[from - 1] = destination;
     selected = to;
     moveStatus = destination?.source.trim()
-      ? `${slotLabel(from)} dan ${slotLabel(to)} bertukar kamera.`
-      : `Kamera dipindahkan dari ${slotLabel(from)} ke ${slotLabel(to)}.`;
+      ? fromLabel + " dan " + toLabel + " bertukar kamera."
+      : "Kamera dipindahkan dari " + fromLabel + " ke " + toLabel + ".";
   }
 
   function startDrag(event: DragEvent, number: number) {
@@ -178,10 +180,17 @@
     try {
       const channels: ArenaCamera[] = [];
       for (const [index, target] of slots.entries()) {
-        if (!target?.source.trim()) continue;
+        if (!target?.source.trim()) {
+          if (target?.display_name?.trim() && !settings.channels.some((item) => item.id === target.id)) {
+            selected = index + 1;
+            throw new Error("Isi URL RTSP untuk menyimpan nama gantangan.");
+          }
+          continue;
+        }
         const number = index + 1;
         channels.push({
           id: target.id, ip: target.ip.trim(), source: target.source.trim(),
+          display_name: target.display_name?.trim() ?? "",
           gantangan_number: number, calibration: validatedCalibration(target, number),
         });
       }
@@ -219,7 +228,7 @@
   {#if loading && !settings}<p role="status">Memuat CCTV arena…</p>{/if}
 
   {#if settings}
-    <ArenaApplyStatus {settings} />
+    <ArenaApplyStatus {settings} onActive={() => void engine.refresh()} />
     <form class="space-y-4" onsubmit={save} novalidate>
       <fieldset disabled={loading || saving} class="space-y-4">
         <section class="panel space-y-3" aria-label="Denah gantangan">
@@ -250,7 +259,7 @@
                         class="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-background px-2 py-2 text-left text-xs hover:bg-muted aria-pressed:border-primary {attached ? 'cursor-grab' : ''} {dropTarget === number ? 'ring-2 ring-primary' : ''}"
                       >
                         <span class="flex w-full items-center justify-between gap-1 font-semibold">
-                          {slotLabel(number)}
+                          <span class="truncate" title={slotLabel(number)}>{slotLabel(number)}</span>
                           {#if attached}<GripVertical class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
                         </span>
                         <span class="w-full truncate text-[11px] text-muted-foreground">{attached ? assigned?.ip || "CCTV terpasang" : "Kosong"}</span>
@@ -271,7 +280,7 @@
           {@const current = camera}
           <section class="panel space-y-4" aria-labelledby="camera-form-heading">
             <div class="flex flex-wrap items-end justify-between gap-3">
-              <h3 id="camera-form-heading" class="text-sm font-bold">{selectedLabel}</h3>
+              <h3 id="camera-form-heading" class="break-all text-sm font-bold">{selectedLabel}</h3>
               {#if selected && current.source.trim()}
                 <label class="field">
                   Pindah ke gantangan
@@ -291,6 +300,21 @@
                 </label>
               {/if}
             </div>
+            {#if selected}
+              <label class="field">
+                Nama Gantangan
+                <Input
+                  placeholder={gantanganLabel(selected)}
+                  value={current.display_name ?? ""}
+                  oninput={(event) => {
+                    const input = event.currentTarget;
+                    input.value = Array.from(input.value).slice(0, 50).join("");
+                    current.display_name = input.value;
+                  }}
+                />
+                <span class="text-xs font-normal text-muted-foreground">Maksimal 50 karakter. Kosongkan untuk memakai {gantanganLabel(selected)}. Nama ini tampil di siaran publik.</span>
+              </label>
+            {/if}
             <div class="grid gap-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,3fr)_auto] sm:items-end">
               <label class="field">
                 IP kamera
@@ -339,7 +363,7 @@
                   <Button type="button" variant="outline" disabled={current.zoom.width_percent === 100 && current.zoom.height_percent === 100} onclick={() => (current.zoom = { ...fullFrame })}>Kembalikan ke bidang asli</Button>
                 </fieldset>
                 <section class="min-w-0 space-y-2" aria-label="Pratinjau zoom">
-                  <h3 class="text-sm font-semibold">Live {selectedLabel}</h3>
+                  <h3 class="break-all text-sm font-semibold">Live {selectedLabel}</h3>
                   {#if activeCamera && current.source.trim()}
                     {#key current.id}
                       <NativePlayer

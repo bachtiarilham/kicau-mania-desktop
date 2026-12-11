@@ -18,7 +18,7 @@
   import OperatorHeader from "$lib/domains/operator/components/operator-header.svelte";
   import QuickSaveModal from "$lib/domains/operator/components/modals/quick-save-modal.svelte";
   import RoundTimeUpDialog from "$lib/domains/sessions/components/round-timeup-dialog.svelte";
-  import { gantanganChannels } from "$lib/domains/cameras/components/camera-slots";
+  import { gantanganChannels, gantanganLabel } from "$lib/domains/cameras/components/camera-slots";
   import CloudSessionSelector from "$lib/domains/sessions/components/cloud-session-selector.svelte";
   import {
     roundStore,
@@ -209,12 +209,14 @@
 
   const gantanganRows = $derived.by(() => {
     const q = search.trim().toLowerCase();
+    const channels = gantanganChannels(engine.channels);
     const rows = Array.from({ length: 24 }, (_, idx) => {
       const num = idx + 1;
       const p = roundStore.getParticipantByGantangan(num);
       const checked = roundStore.isGantanganChecked(roundStore.roundId, num);
       return {
         num,
+        label: gantanganLabel(num, channels[idx]?.display_name),
         zone: zoneOf(num),
         participant: p,
         checked,
@@ -223,6 +225,7 @@
     if (!q) return rows;
     return rows.filter((row) => {
       const text = [
+        row.label,
         String(row.num),
         `g${String(row.num).padStart(2, "0")}`,
         `zona ${row.zone}`,
@@ -503,7 +506,7 @@
                   <td class="px-3 py-2 text-center">
                     <button
                       type="button"
-                      aria-label={`Checklist Gantangan ${row.num}`}
+                      aria-label={"Checklist " + row.label}
                       disabled={!row.participant}
                       onclick={() => roundStore.toggleGantanganCheck(roundStore.roundId, row.num)}
                       class="inline-flex items-center justify-center rounded p-0.5 text-foreground hover:bg-accent"
@@ -516,7 +519,7 @@
                     </button>
                   </td>
                   <td class="px-3 py-2 font-mono font-bold text-foreground">
-                    #{String(row.num).padStart(2, "0")}
+                    {row.label}
                   </td>
                   <td class="px-3 py-2">
                     <span class="rounded bg-accent px-2 py-0.5 font-mono text-[10px] font-bold text-foreground">
