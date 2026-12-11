@@ -26,7 +26,7 @@ func (w *Worker) applyCrop() {
 	if w.appliedCrop == w.crop {
 		return
 	}
-	if w.crop.X == 1 && w.crop.Y == 1 {
+	if !w.crop.Portrait && w.crop.X == 1 && w.crop.Y == 1 {
 		w.lib.call("libvlc_video_set_crop_geometry", w.player, 0)
 		w.lib.call("libvlc_video_set_aspect_ratio", w.player, 0)
 		w.appliedCrop = w.crop
@@ -78,6 +78,14 @@ func (w *Worker) videoTrack() (videoTrack, bool) {
 }
 
 func cropGeometry(video videoTrack, crop model.Crop) (geometry, aspect string) {
+	if crop.Portrait {
+		width, height := int(video.width), int(video.height)
+		units := max(1, int(math.Floor(math.Min(float64(width)*crop.X/8, float64(height)*crop.Y/10)+1e-8)))
+		cw, ch := 8*units, 10*units
+		left := 2 * int(float64(width-cw)*(1+crop.PanX)/4)
+		top := 2 * int(float64(height-ch)*(1+crop.PanY)/4)
+		return fmt.Sprintf("%dx%d+%d+%d", cw, ch, left, top), ""
+	}
 	if video.orientation >= 4 {
 		crop.X, crop.Y = crop.Y, crop.X
 	}

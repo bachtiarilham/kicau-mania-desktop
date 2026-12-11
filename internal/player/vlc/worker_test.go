@@ -158,7 +158,7 @@ func testNativePlayback(t *testing.T, binary, source string, sample time.Duratio
 		t.Fatal("VLC reached playback without a video output")
 	}
 	if checkZoom {
-		for _, crop := range []model.Crop{configuredCrop, {X: 1, Y: 0.5}, {X: 1, Y: 1}} {
+		for _, crop := range []model.Crop{configuredCrop, {X: 1, Y: 1, Portrait: true}, {X: 0.5, Y: 0.5, PanX: 1, PanY: -1, Portrait: true}, {X: 1, Y: 0.5}, {X: 1, Y: 1}} {
 			if crop != configuredCrop {
 				worker.SetCrop(crop)
 			}

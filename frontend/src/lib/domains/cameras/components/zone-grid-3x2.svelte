@@ -335,12 +335,12 @@
             </header>
 
             <!-- Video Player Area: Fills remaining height -->
-            <div class="relative mx-0.5 min-h-0 flex-1 overflow-hidden bg-muted">
+            <div class="relative mx-0.5 min-h-0 flex-1 overflow-hidden bg-muted grid place-items-center [container-type:size]">
               {#if engine.connected && slot.attached}
                 <NativePlayer
                   id={slot.id}
                   visible={!focusId || focusId === slot.id}
-                  class="h-full w-full"
+                  class="aspect-[4/5] w-[min(100%,80cqh)]"
                 />
               {:else if engine.connected}
                 <div class="grid h-full place-items-center text-xs text-muted-foreground">Kamera tidak terpasang</div>

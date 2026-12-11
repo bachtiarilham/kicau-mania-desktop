@@ -4,7 +4,7 @@
   import { GripVertical, Video } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
-  import NativePlayer from "$lib/domains/cameras/components/native-player.svelte";
+  import CalibrationEditor from "./calibration-editor.svelte";
   import { arenaCameraID, gantanganChannels, gantanganLabel } from "$lib/domains/cameras/components/camera-slots";
   import { engine } from "$lib/domains/engine/handler.svelte";
   import {
@@ -15,15 +15,11 @@
   } from "$lib/domains/engine/arena-settings";
   import { api, message } from "$lib/shared/api";
 
-  type Draft = Omit<ArenaCamera, "calibration"> & { zoom: Partial<CropPercent> };
+  type Draft = Omit<ArenaCamera, "calibration"> & { zoom: CropPercent };
   type VideoTest = { pending?: boolean; ok?: boolean; text: string };
 
   const zones = ["A", "B", "C", "D"];
   const numbers = Array.from({ length: 24 }, (_, index) => index + 1);
-  const fields = [
-    ["width_percent", "Lebar (X) %"],
-    ["height_percent", "Tinggi (Y) %"],
-  ] as const;
   const slotLabel = (number: number) => gantanganLabel(number, slots[number - 1]?.display_name);
   const fullFrame: CropPercent = { width_percent: 100, height_percent: 100 };
   const blank = (id: string): Draft => ({ id, ip: "", source: "", zoom: { ...fullFrame } });
@@ -158,17 +154,41 @@
     return value !== undefined && value / 100 > 0 && value <= 100;
   }
 
-  function previewRatio(value: number | undefined, saved: number | undefined) {
-    return validPercent(value) ? value / 100 : saved ?? 1;
-  }
-
   function validatedCalibration(target: Draft, number: number): CropPercent {
     const { width_percent, height_percent } = target.zoom;
     if (!validPercent(width_percent) || !validPercent(height_percent)) {
       selected = number;
       throw new Error(`${slotLabel(number)}: isi lebar dan tinggi dengan angka lebih dari 0 sampai 100%.`);
     }
-    return { width_percent, height_percent };
+    return { ...target.zoom };
+  }
+
+  async function saveCalibration(target: Draft) {
+    if (!settings || loading || saving) return;
+    const channel = settings.channels.find((item) => item.id === target.id);
+    if (!channel || channel.source !== target.source || channel.ip !== target.ip) {
+      error = "Simpan perubahan sumber CCTV terlebih dahulu.";
+      return;
+    }
+    saving = true;
+    error = "";
+    notice = "";
+    try {
+      const calibration = validatedCalibration(target, selected);
+      const channels = $state.snapshot(settings.channels).map((item) =>
+        item.id === target.id ? { ...item, calibration } : item
+      );
+      await api.engine("POST", endpoint, {
+        revision: settings.revision, server_ip: settings.server_ip,
+        judge_ips: $state.snapshot(settings.judge_ips), nvr_ip: settings.nvr_ip, channels,
+      });
+      settings = await api.engine<ArenaSettings>("GET", endpoint);
+      notice = settings.apply_state === "PENDING" ? "Kalibrasi tersimpan dan menunggu penerapan." : "Kalibrasi tersimpan.";
+    } catch (failure) {
+      error = message(failure);
+    } finally {
+      saving = false;
+    }
   }
 
   async function save(event: SubmitEvent) {
@@ -338,50 +358,14 @@
             {/if}
             <p class="text-xs text-muted-foreground">Kosongkan URL RTSP untuk melepas kamera.</p>
             {#if selected}
-              <div class="grid gap-4 border-t border-border pt-3 lg:grid-cols-[minmax(14rem,2fr)_minmax(0,3fr)]">
-                <fieldset class="min-w-0 space-y-3">
-                  <legend class="text-sm font-semibold">Zoom tetap</legend>
-                  <p class="text-xs text-muted-foreground">Kurangi persentase untuk memperbesar bagian tengah. 100% menampilkan seluruh bidang.</p>
-                  {#each fields as [key, label] (key)}
-                    <div class="field">
-                      <span>{label}</span>
-                      <div class="flex items-center gap-2">
-                        <input
-                          type="range"
-                          min="1"
-                          max="100"
-                          step="any"
-                          aria-label={label + " penggeser"}
-                          class="min-w-0 flex-1 accent-primary"
-                          value={validPercent(current.zoom[key]) ? current.zoom[key] : 100}
-                          oninput={(event) => (current.zoom[key] = event.currentTarget.valueAsNumber)}
-                        />
-                        <Input class="w-24" aria-label={label} type="number" step="any" inputmode="decimal" required max={100} bind:value={current.zoom[key]} />
-                      </div>
-                    </div>
-                  {/each}
-                  <Button type="button" variant="outline" disabled={current.zoom.width_percent === 100 && current.zoom.height_percent === 100} onclick={() => (current.zoom = { ...fullFrame })}>Kembalikan ke bidang asli</Button>
-                </fieldset>
-                <section class="min-w-0 space-y-2" aria-label="Pratinjau zoom">
-                  <h3 class="break-all text-sm font-semibold">Live {selectedLabel}</h3>
-                  {#if activeCamera && current.source.trim()}
-                    {#key current.id}
-                      <NativePlayer
-                        id={current.id}
-                        previewCrop={{
-                          x: previewRatio(current.zoom.width_percent, activeCamera.crop_x),
-                          y: previewRatio(current.zoom.height_percent, activeCamera.crop_y),
-                        }}
-                      />
-                    {/key}
-                    <p class="text-xs text-muted-foreground">Pratinjau memakai sumber kamera yang aktif.</p>
-                  {:else}
-                    <div class="grid aspect-video place-items-center rounded-md bg-muted p-4 text-center text-sm text-muted-foreground">
-                      Pratinjau tersedia setelah konfigurasi kamera aktif.
-                    </div>
-                  {/if}
-                </section>
-              </div>
+              {#key current.id}
+                <CalibrationEditor id={current.id} label={selectedLabel}
+                  active={!!activeCamera && !!current.source.trim() && settings.channels.some((item)=>item.id===current.id && item.source===current.source && item.ip===current.ip)}
+                  save={()=>saveCalibration(current)}
+                  crop={current.zoom}
+                  saved={settings.channels.find((item)=>item.id===current.id)?.calibration ?? fullFrame}
+                  change={(value) => (current.zoom = value)} />
+              {/key}
             {/if}
           </section>
         {/if}

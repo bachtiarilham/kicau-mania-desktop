@@ -13,7 +13,7 @@
     id: string;
     recording?: boolean;
     visible?: boolean;
-    previewCrop?: { x: number; y: number };
+    previewCrop?: { x: number; y: number; panX:number; panY:number };
     class?: string;
   } = $props();
   let element: HTMLDivElement;
@@ -27,6 +27,9 @@
   const channel = $derived(engine.channels.find((item) => item.id === id));
   const cropX = $derived(previewCrop?.x ?? channel?.crop_x ?? 1);
   const cropY = $derived(previewCrop?.y ?? channel?.crop_y ?? 1);
+  const panX = $derived(previewCrop?.panX ?? channel?.pan_x ?? 0);
+  const panY = $derived(previewCrop?.panY ?? channel?.pan_y ?? 0);
+  const portrait = $derived(!recording && id !== "arena-overview");
   const playerID = $derived(recording ? "recording-" + id : previewCrop ? "arena-preview:" + id : id);
   const status = $derived(engine.playerStatus[previewCrop ? playerID : id]);
 
@@ -39,7 +42,7 @@
     const rect = playerGeometry(element, visible && !covered);
     busy = true;
     const activeID = playerID;
-    (recording ? api.playRecording(id, rect) : api.playerCrop(activeID, rect, cropX, cropY))
+    (recording ? api.playRecording(id, rect) : portrait ? api.portraitPlayer(activeID, rect, cropX, cropY, panX, panY) : api.playerCrop(activeID, rect, cropX, cropY))
       .then(() => (error = ""))
       .catch((e) => (error = message(e)))
       .finally(() => {
@@ -79,6 +82,8 @@
     channel?.gantangan_number;
     cropX;
     cropY;
+    panX;
+    panY;
     covered;
     sync();
   });
@@ -86,7 +91,7 @@
 
 <div
   bind:this={element}
-  class="relative min-h-0 bg-muted text-center {className || 'aspect-video w-full'}"
+  class="relative min-h-0 bg-muted text-center {className || (portrait ? 'aspect-[4/5] w-full' : 'aspect-video w-full')}"
 >
   <div
     class="absolute inset-0 grid place-content-center gap-2 p-4 text-xs text-muted-foreground"

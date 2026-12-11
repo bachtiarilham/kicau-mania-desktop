@@ -71,9 +71,9 @@
     </div>
   </header>
 
-  <div class="relative mx-0.5 {fitVertical ? 'min-h-0 flex-1' : 'aspect-video'} overflow-hidden bg-muted">
+  <div class="relative mx-0.5 {fitVertical ? 'min-h-0 flex-1 [container-type:size] grid place-items-center' : 'aspect-[4/5]'} overflow-hidden bg-muted">
     {#if isChannelAttached}
-      <NativePlayer id={stream.id} visible={true} class={fitVertical ? 'h-full w-full' : ''} />
+      <NativePlayer id={stream.id} visible={true} class={fitVertical ? 'aspect-[4/5] w-[min(100%,80cqh)]' : 'w-full aspect-[4/5]'} />
     {:else if engine.connected}
       <div class="flex h-full w-full items-center justify-center bg-muted text-muted-foreground text-xs">
         <span>Kamera tidak terpasang</span>

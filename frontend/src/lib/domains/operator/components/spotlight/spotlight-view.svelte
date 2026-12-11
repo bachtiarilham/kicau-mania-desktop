@@ -31,9 +31,9 @@
     </Button>
   </div>
 
-  <div class="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-muted">
+  <div class="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-muted grid place-items-center [container-type:size]">
     {#if engine.connected && stream.attached}
-      <NativePlayer id={stream.id} visible={true} class="h-full w-full" />
+      <NativePlayer id={stream.id} visible={true} class="aspect-[4/5] w-[min(100%,80cqh)]" />
     {:else if stream.attached}
       <div class="flex h-full w-full items-center justify-center text-muted-foreground text-sm">
         Menghubungkan ke engine siaran kamera...

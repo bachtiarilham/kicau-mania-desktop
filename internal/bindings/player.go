@@ -28,6 +28,13 @@ func (d *Desktop) SyncPlayerWithCrop(id string, r playerModel.Rect, x, y float64
 	return d.container.PlayerUC.SyncPlayerWithCrop(d.ctx, id, r, playerModel.Crop{X: x, Y: y})
 }
 
+func (d *Desktop) SyncPortraitPlayer(id string, r playerModel.Rect, x, y, panX, panY float64) error {
+	if d.container.PlayerUC == nil {
+		return errors.New("Player belum siap")
+	}
+	return d.container.PlayerUC.SyncPlayerWithCrop(d.ctx, id, r, playerModel.Crop{X: x, Y: y, PanX: panX, PanY: panY, Portrait: true})
+}
+
 func (d *Desktop) StopPlayer(id string) {
 	if d.container.PlayerUC != nil {
 		d.container.PlayerUC.StopPlayer(id)

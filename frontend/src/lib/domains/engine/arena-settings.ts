@@ -1,6 +1,8 @@
 export const arenaSettingsEndpoint = "/api/v1/setup/arena";
 
 export type CropPercent = {
+  pan_x?: number;
+  pan_y?: number;
   width_percent: number;
   height_percent: number;
 };
