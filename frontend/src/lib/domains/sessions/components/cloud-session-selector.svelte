@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { today } from "@internationalized/date";
   import { AlertCircle, Cloud, RefreshCw, Trophy, X } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import EventDatePicker from "./event-date-picker.svelte";
@@ -13,7 +14,10 @@
   let error = $state("");
   let signInRequired = $state(false);
   let arenaId = $state("");
-  let arenaName = $state("");
+  let arenas = $state<Row[]>([]);
+  let request = 0;
+  const arenaName = $derived(arenas.find((arena) => String(arena.id) === arenaId)?.name || "");
+  const pairedArenaId = $derived(engine.pairing.paired ? String(engine.pairing.arena_id ?? "") : "");
   let events = $state<Row[]>([]);
   let date = $state("");
   let eventId = $state("");
@@ -22,36 +26,68 @@
   const selectedEvent = $derived(visibleEvents.find((event) => event.id === eventId));
 
   $effect(() => {
-    if (open) untrack(() => void loadEvents());
+    if (!open) return;
+    untrack(() => void loadArenas());
+    return () => { request++; };
   });
 
-  async function loadEvents() {
-    if (loading) return;
+  function reportLoadError(cause: unknown) {
+    const detail = message(cause);
+    signInRequired = /sesi cloud tidak aktif|login ke cloud|authentication required/i.test(detail);
+    error = signInRequired ? "Sesi cloud tidak aktif. Masuk kembali dengan akun cloud." : "Gagal memuat event: " + detail;
+  }
+
+  async function loadArenas() {
+    const current = ++request;
     loading = true;
     error = "";
     signInRequired = false;
+    events = [];
     try {
-      arenaId = auth.arenaId || (await all("/arenas"))[0]?.id || "";
-      if (!arenaId) {
-        events = [];
-        error = "Akun ini belum memiliki arena.";
+      const [catalog, profile] = await Promise.all([all("/arenas"), api.cloud<Row>("/auth/me")]);
+      if (current !== request) return;
+      const operatorArenas = new Set(
+        (Array.isArray(profile.arena_roles) ? profile.arena_roles : [])
+          .filter((role) => role.role === "OPERATOR_MEGA_APPS")
+          .map((role) => String(role.arena_id)),
+      );
+      arenas = catalog.filter((arena) => arena.is_active !== false && operatorArenas.has(String(arena.id)));
+      const available = new Set(arenas.map((arena) => String(arena.id)));
+      const next = [auth.arenaId, pairedArenaId].find((id) => available.has(id)) || String(arenas[0]?.id ?? "");
+      if (!next) {
+        arenaId = "";
+        eventId = "";
+        error = "Akun ini belum memiliki penugasan operator di arena aktif.";
         return;
       }
-      arenaName = (await api.cloud<Row>(`/arenas/${encodeURIComponent(arenaId)}`)).name;
-      events = await all(`/arenas/${encodeURIComponent(arenaId)}/events`);
-      const active = events.find((event) => event.id === roundStore.eventId);
-      date = date || active?.event_date?.slice(0, 10) || "";
-      eventId = visibleEvents.find((event) => event.id === eventId)?.id
-        || visibleEvents.find((event) => event.id === active?.id)?.id
-        || "";
+      await loadEvents(next);
     } catch (cause) {
-      events = [];
-      eventId = "";
-      const detail = message(cause);
-      signInRequired = /sesi cloud tidak aktif|login ke cloud|authentication required/i.test(detail);
-      error = signInRequired ? "Sesi cloud tidak aktif. Masuk kembali dengan akun cloud." : "Gagal memuat event: " + detail;
+      if (current === request) reportLoadError(cause);
     } finally {
-      loading = false;
+      if (current === request) loading = false;
+    }
+  }
+
+  async function loadEvents(next: string) {
+    const current = ++request;
+    const previousEvent = arenaId === next ? eventId : "";
+    arenaId = next;
+    loading = true;
+    error = "";
+    signInRequired = false;
+    events = [];
+    eventId = "";
+    try {
+      const rows = await all("/arenas/" + encodeURIComponent(next) + "/events");
+      if (current !== request) return;
+      events = rows;
+      const selected = rows.find((row) => row.id === (previousEvent || roundStore.eventId));
+      date = selected?.event_date?.slice(0, 10) || date || today("Asia/Jakarta").toString();
+      eventId = selected && selected.event_date?.slice(0, 10) === date ? selected.id : "";
+    } catch (cause) {
+      if (current === request) reportLoadError(cause);
+    } finally {
+      if (current === request) loading = false;
     }
   }
 
@@ -84,6 +120,25 @@
         {/if}
 
         <div>
+          <label for="cloud-event-arena" class="mb-1.5 block text-xs font-semibold">Arena</label>
+          <select
+            id="cloud-event-arena"
+            value={arenaId}
+            onchange={(event) => void loadEvents(event.currentTarget.value)}
+            disabled={!arenas.length}
+            class="w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm"
+          >
+            {#if !arenas.length}<option value="">{loading ? "Memuat arena…" : "Arena tidak tersedia"}</option>{/if}
+            {#each arenas as arena (arena.id)}
+              <option value={String(arena.id)}>{arena.name}</option>
+            {/each}
+          </select>
+          {#if pairedArenaId && arenaId && pairedArenaId !== arenaId}
+            <p class="mt-1 text-xs text-amber-600">Local App masih terhubung ke arena lain. Tayangan cloud mengikuti arena yang terhubung.</p>
+          {/if}
+        </div>
+
+        <div>
           <p class="mb-1.5 text-xs font-semibold">Tanggal event</p>
           <EventDatePicker value={date} onChange={(value) => { date = value; eventId = ""; }} />
         </div>
@@ -104,7 +159,7 @@
       </div>
 
       <footer class="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-4">
-        <Button variant="outline" size="sm" onclick={loadEvents} disabled={loading}>
+        <Button variant="outline" size="sm" onclick={loadArenas} disabled={loading}>
           <RefreshCw class="size-3.5 {loading ? 'animate-spin' : ''}" /> Muat ulang
         </Button>
         <div class="flex items-center gap-2">
