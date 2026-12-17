@@ -99,7 +99,7 @@
       <ol class="divide-y rounded-md border bg-card">
         {#each livestream.playlist.ads as ad, index (ad.id)}
           <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-            <span class="min-w-0 break-all text-sm">{ad.name}{ad.duration_ms ? " Â· " + duration(ad.duration_ms) : ""}</span>
+            <span class="min-w-0 break-all text-sm">{ad.name}{ad.duration_ms ? " · " + duration(ad.duration_ms) : ""}</span>
             <div class="flex items-center gap-1">
               <Button size="sm" variant="outline" disabled={primaryBusy || busy} onclick={() => livestream.setPrimary("VIDEO", ad.id)}>Putar</Button>
               <Button variant="ghost" size="icon-sm" aria-label={`Naikkan ${ad.name}`} disabled={busy || index === 0} onclick={() => livestream.move(index, -1)}><ArrowUp size={16} /></Button>
