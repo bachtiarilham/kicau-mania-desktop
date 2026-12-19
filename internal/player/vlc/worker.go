@@ -149,7 +149,7 @@ func StartWithCache(binary, source string, hwnd uintptr, headers string, cacheMS
 		// Keep decoding on the GPU without sharing D3D11 surfaces with WebView2.
 		// This only changes local presentation; no media is encoded or converted.
 		args = append(args, "--vout=direct3d9", "--avcodec-hw=any", "--avcodec-threads=2")
-		args = append(args, "--rtsp-tcp", "--network-caching="+cacheValue, "--live-caching="+cacheValue, "--clock-jitter=0", "--drop-late-frames", "--skip-frames")
+		args = append(args, "--rtsp-tcp", "--network-caching="+cacheValue, "--live-caching="+cacheValue, "--clock-synchro=0", "--clock-jitter=0", "--drop-late-frames", "--skip-frames")
 	}
 	storage := make([]*byte, len(args))
 	argv := make([]uintptr, len(args))
